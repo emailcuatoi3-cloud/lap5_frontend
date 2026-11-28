@@ -15,7 +15,6 @@
       "passwordHash": "$2b$10$kxX.VR7Mu4xqG7/HNqcco.STHTBH7pcegubC5.AKgDwVISHyWQfXO",
       "role": "user",
       "createdAt": "2026-11-19T09:11:24.879Z"
-<<<<<<< HEAD
     },
     {
       "id": "8bf4d494-adcc-43b3-8f71-c843fe986f97",
@@ -56,8 +55,71 @@
       "passwordHash": "$2b$10$pUTnKVEeGlJgXXgryMfVCO5dLdJnOp0AI9n0MQrPgshlsop3VZgQC",
       "role": "user",
       "createdAt": "2026-11-28T08:00:21.695Z"
-=======
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
+    },
+    {
+      "id": "73c43c3b-47f7-421d-9004-62720980a600",
+      "email": "hoanmmpk04409@gmail.com",
+      "name": "hoan",
+      "passwordHash": "$2b$10$ywfspfKgLkLtsEBSoHBr.eNgaekJiAuFWuSoq2Wbp0Zckmryp0gae",
+      "role": "user",
+      "createdAt": "2026-11-28T08:15:49.558Z"
+    }
+  ],
+  "passwordResetOtps": [
+    {
+      "id": "fe9bc25b-a71f-41c5-97cb-a40c619d7361",
+      "email": "hoanmmpk04409@gmail.com",
+      "otpHash": "511bce1f87a4e48dc5d8d8494c7fded4ad4edcf906d41e013a2a3d2b3b450788",
+      "expiresAt": "2026-11-28T08:20:59.375Z",
+      "used": false,
+      "usedAt": null,
+      "invalidatedAt": "2026-11-28T08:28:04.733Z",
+      "attempts": 0,
+      "createdAt": "2026-11-28T08:15:59.375Z"
+    },
+    {
+      "id": "d8d5f7fa-d29e-4b0b-a5b7-e4d621afd07c",
+      "email": "hoanmmpk04409@gmail.com",
+      "otpHash": "bef4629f9b92eec2b118593f121c1900d7120fd4cc12321616eb93069760c3fe",
+      "expiresAt": "2026-11-28T08:33:04.733Z",
+      "used": false,
+      "usedAt": null,
+      "invalidatedAt": "2026-11-28T08:28:58.730Z",
+      "attempts": 0,
+      "createdAt": "2026-11-28T08:28:04.733Z"
+    },
+    {
+      "id": "d8512973-69e8-44b0-a710-ac4ef9e122f4",
+      "email": "hoanmmpk04409@gmail.com",
+      "otpHash": "182511573253967273e57ae598ef63638753ff0836e1ab7b85640c6dc364fc77",
+      "expiresAt": "2026-11-28T08:33:58.730Z",
+      "used": false,
+      "usedAt": null,
+      "invalidatedAt": "2026-11-28T08:30:07.953Z",
+      "attempts": 0,
+      "createdAt": "2026-11-28T08:28:58.730Z"
+    },
+    {
+      "id": "f1415411-ae68-452f-9d8d-be37852c6a64",
+      "email": "hoanmmpk04409@gmail.com",
+      "otpHash": "5feb51cecb319c53d7498461932a7f87ab2a316b7f1cf825cfdc79fb10368db6",
+      "expiresAt": "2026-11-28T08:35:07.953Z",
+      "used": false,
+      "usedAt": null,
+      "invalidatedAt": "2026-11-28T08:30:09.081Z",
+      "attempts": 0,
+      "createdAt": "2026-11-28T08:30:07.953Z"
+    },
+    {
+      "id": "acd2ffef-0550-4651-b305-a7f9d14c8e1c",
+      "email": "hoanmmpk04409@gmail.com",
+      "otpHash": "8f28f6d452bebbd21264cf0d6cde831543430abbaf323f28ff153597d91afe5d",
+      "expiresAt": "2026-11-28T08:35:09.081Z",
+      "used": false,
+      "usedAt": null,
+      "invalidatedAt": null,
+      "attempts": 0,
+      "createdAt": "2026-11-28T08:30:09.081Z"
     }
   ],
   "products": [

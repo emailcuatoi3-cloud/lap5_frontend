@@ -46,7 +46,6 @@ export function useAuth() {
     return payload;
   }
 
-<<<<<<< HEAD
   async function register(name, email, password) {
     const response = await apiService.post("/auth/register", {
       name,
@@ -61,8 +60,30 @@ export function useAuth() {
     return payload;
   }
 
-=======
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
+  async function requestForgotPasswordOtp(email) {
+    const response = await apiService.post("/auth/forgot-password", {
+      email: String(email || "").trim(),
+    });
+    return response.data?.data;
+  }
+
+  async function verifyResetOtp(email, otp) {
+    const response = await apiService.post("/auth/verify-otp", {
+      email: String(email || "").trim(),
+      otp: String(otp || "").trim(),
+    });
+    return response.data?.data;
+  }
+
+  async function resetPasswordWithOtp({ email, otp, newPassword }) {
+    const response = await apiService.post("/auth/reset-password", {
+      email: String(email || "").trim(),
+      otp: String(otp || "").trim(),
+      newPassword,
+    });
+    return response.data?.data;
+  }
+
   async function fetchMe() {
     if (!token.value) return null;
     try {
@@ -90,12 +111,11 @@ export function useAuth() {
     isAuthenticated,
     setSession,
     login,
-<<<<<<< HEAD
     register,
-=======
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
+    requestForgotPasswordOtp,
+    verifyResetOtp,
+    resetPasswordWithOtp,
     logout,
     fetchMe,
   };
 }
-

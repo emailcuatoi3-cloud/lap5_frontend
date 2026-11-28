@@ -2,76 +2,194 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { createToken, verifyToken } from "./jwt.js";
 import { requireAuth } from "./middleware.js";
-import { createUser, findUserByEmail, findUserById, toPublicUser } from "./userStore.js";
+import {
+    createUser,
+    findUserByEmail,
+    findUserById,
+    toPublicUser,
+    updateUserPassword,
+} from "./userStore.js";
+import {
+    OTP_EXPIRES_MS,
+    createPasswordResetOtp,
+    invalidateOtpById,
+    verifyOtpForEmail,
+} from "./otpStore.js";
+import { sendPasswordResetOtpEmail } from "./mailer.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const OTP_RE = /^\d{6}$/;
 const MIN_PASSWORD_LENGTH = 6;
 const BCRYPT_ROUNDS = 10;
 
 const ok = (res, data, status = 200) => res.status(status).json({ success: true, data, error: null });
 const fail = (res, status, error) => res.status(status).json({ success: false, data: null, error });
 
-function validateCredentials({ email, password } = {}) {
-    if (typeof email !== "string" || !EMAIL_RE.test(email)) return "Email không hợp lệ";
+function validateEmailInput(email) {
+    if (typeof email !== "string" || !EMAIL_RE.test(email.trim())) return "Email không hợp lệ";
+    return null;
+}
+
+function validatePasswordInput(password, label = "Mật khẩu") {
     if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
-        return `Mật khẩu phải có ít nhất ${MIN_PASSWORD_LENGTH} ký tự`;
+        return `${label} phải có ít nhất ${MIN_PASSWORD_LENGTH} ký tự`;
     }
     return null;
+}
+
+function validateCredentials({ email, password } = {}) {
+    return validateEmailInput(email) || validatePasswordInput(password);
 }
 
 function issueToken(user) {
     return createToken({ sub: user.id, email: user.email, role: user.role });
 }
 
-export const authRouter = Router();
+export function createAuthRouter({ sendOtpEmail = sendPasswordResetOtpEmail } = {}) {
+    const router = Router();
 
-// POST /auth/register  { email, password, name }
-authRouter.post("/register", async (req, res, next) => {
-    try {
-        const error = validateCredentials(req.body);
-        if (error) return fail(res, 400, error);
+    // POST /auth/register  { email, password, name }
+    router.post("/register", async (req, res, next) => {
+        try {
+            const error = validateCredentials(req.body);
+            if (error) return fail(res, 400, error);
 
-        const email = req.body.email.trim().toLowerCase();
-        if (await findUserByEmail(email)) return fail(res, 409, "Email đã được đăng ký");
+            const email = req.body.email.trim().toLowerCase();
+            if (await findUserByEmail(email)) return fail(res, 409, "Email đã được đăng ký");
 
-        const passwordHash = await bcrypt.hash(req.body.password, BCRYPT_ROUNDS);
-        const user = await createUser({ email, name: String(req.body.name || "").trim(), passwordHash });
-        return ok(res, { user: toPublicUser(user), token: issueToken(user) }, 201);
-    } catch (err) {
-        return next(err);
-    }
-});
+            const passwordHash = await bcrypt.hash(req.body.password, BCRYPT_ROUNDS);
+            const user = await createUser({ email, name: String(req.body.name || "").trim(), passwordHash });
+            return ok(res, { user: toPublicUser(user), token: issueToken(user) }, 201);
+        } catch (err) {
+            return next(err);
+        }
+    });
 
-// POST /auth/login  { email, password }  -> { token, user }
-authRouter.post("/login", async (req, res, next) => {
-    try {
-        const error = validateCredentials(req.body);
-        if (error) return fail(res, 400, error);
+    // POST /auth/login  { email, password }  -> { token, user }
+    router.post("/login", async (req, res, next) => {
+        try {
+            const error = validateCredentials(req.body);
+            if (error) return fail(res, 400, error);
 
-        const user = await findUserByEmail(req.body.email.trim().toLowerCase());
-        const match = user && (await bcrypt.compare(req.body.password, user.passwordHash));
-        if (!match) return fail(res, 401, "Sai email hoặc mật khẩu");
+            const user = await findUserByEmail(req.body.email.trim().toLowerCase());
+            const match = user && (await bcrypt.compare(req.body.password, user.passwordHash));
+            if (!match) return fail(res, 401, "Sai email hoặc mật khẩu");
 
-        return ok(res, { user: toPublicUser(user), token: issueToken(user) });
-    } catch (err) {
-        return next(err);
-    }
-});
+            return ok(res, { user: toPublicUser(user), token: issueToken(user) });
+        } catch (err) {
+            return next(err);
+        }
+    });
 
-// POST /auth/verify  { token }  -> kiểm tra token có hợp lệ không
-authRouter.post("/verify", (req, res) => {
-    const result = verifyToken(req.body?.token);
-    if (!result.valid) return fail(res, 401, result.error);
-    return ok(res, { payload: result.payload });
-});
+    // POST /auth/forgot-password  { email }
+    // Kiểm tra email tồn tại -> sinh OTP 6 số (5 phút), vô hiệu hóa OTP cũ chưa dùng -> gửi mail Nodemailer
+    router.post("/forgot-password", async (req, res, next) => {
+        try {
+            const emailErr = validateEmailInput(req.body?.email);
+            if (emailErr) return fail(res, 400, emailErr);
 
-// GET /auth/me  (Authorization: Bearer <token>) -> thông tin user hiện tại
-authRouter.get("/me", requireAuth, async (req, res, next) => {
-    try {
-        const user = await findUserById(req.user.sub);
-        if (!user) return fail(res, 404, "Không tìm thấy user");
-        return ok(res, { user: toPublicUser(user) });
-    } catch (err) {
-        return next(err);
-    }
-});
+            const email = req.body.email.trim().toLowerCase();
+            const user = await findUserByEmail(email);
+            if (!user) return fail(res, 404, "Email không tồn tại trong hệ thống");
+
+            const { otpCode, record } = await createPasswordResetOtp(email);
+
+            try {
+                await sendOtpEmail({
+                    to: user.email,
+                    name: user.name,
+                    otp: otpCode,
+                    expiresMinutes: Math.floor(OTP_EXPIRES_MS / 60000),
+                });
+            } catch (mailErr) {
+                await invalidateOtpById(record.id);
+                console.error("[forgot-password] Gửi email OTP thất bại:", mailErr);
+                return fail(res, 500, "Không thể gửi mã OTP tới email. Vui lòng thử lại sau");
+            }
+
+            return ok(res, {
+                message: "Mã OTP 6 chữ số đã được gửi tới email của bạn",
+                email: user.email,
+                expiresInSeconds: Math.floor(OTP_EXPIRES_MS / 1000),
+                expiresAt: record.expiresAt,
+            });
+        } catch (err) {
+            return next(err);
+        }
+    });
+
+    // POST /auth/verify-otp  { email, otp }
+    router.post("/verify-otp", async (req, res, next) => {
+        try {
+            const emailErr = validateEmailInput(req.body?.email);
+            if (emailErr) return fail(res, 400, emailErr);
+
+            const otp = String(req.body?.otp || "").trim();
+            if (!OTP_RE.test(otp)) return fail(res, 400, "Mã OTP phải gồm đúng 6 chữ số");
+
+            const email = req.body.email.trim().toLowerCase();
+            const user = await findUserByEmail(email);
+            if (!user) return fail(res, 404, "Email không tồn tại trong hệ thống");
+
+            const check = await verifyOtpForEmail(email, otp, { consume: false });
+            if (!check.valid) return fail(res, check.status, check.error);
+
+            return ok(res, {
+                message: "Mã OTP hợp lệ",
+                expiresAt: check.record.expiresAt,
+            });
+        } catch (err) {
+            return next(err);
+        }
+    });
+
+    // POST /auth/reset-password  { email, otp, newPassword }
+    router.post("/reset-password", async (req, res, next) => {
+        try {
+            const emailErr = validateEmailInput(req.body?.email);
+            if (emailErr) return fail(res, 400, emailErr);
+
+            const otp = String(req.body?.otp || "").trim();
+            if (!OTP_RE.test(otp)) return fail(res, 400, "Mã OTP phải gồm đúng 6 chữ số");
+
+            const passErr = validatePasswordInput(req.body?.newPassword, "Mật khẩu mới");
+            if (passErr) return fail(res, 400, passErr);
+
+            const email = req.body.email.trim().toLowerCase();
+            const user = await findUserByEmail(email);
+            if (!user) return fail(res, 404, "Email không tồn tại trong hệ thống");
+
+            const check = await verifyOtpForEmail(email, otp, { consume: true });
+            if (!check.valid) return fail(res, check.status, check.error);
+
+            const passwordHash = await bcrypt.hash(req.body.newPassword, BCRYPT_ROUNDS);
+            await updateUserPassword(user.id, passwordHash);
+
+            return ok(res, { message: "Đặt lại mật khẩu thành công" });
+        } catch (err) {
+            return next(err);
+        }
+    });
+
+    // POST /auth/verify  { token }  -> kiểm tra token có hợp lệ không
+    router.post("/verify", (req, res) => {
+        const result = verifyToken(req.body?.token);
+        if (!result.valid) return fail(res, 401, result.error);
+        return ok(res, { payload: result.payload });
+    });
+
+    // GET /auth/me  (Authorization: Bearer <token>) -> thông tin user hiện tại
+    router.get("/me", requireAuth, async (req, res, next) => {
+        try {
+            const user = await findUserById(req.user.sub);
+            if (!user) return fail(res, 404, "Không tìm thấy user");
+            return ok(res, { user: toPublicUser(user) });
+        } catch (err) {
+            return next(err);
+        }
+    });
+
+    return router;
+}
+
+export const authRouter = createAuthRouter();
