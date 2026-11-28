@@ -17,61 +17,13 @@
       "createdAt": "2026-11-19T09:11:24.879Z"
     },
     {
-      "id": "8bf4d494-adcc-43b3-8f71-c843fe986f97",
-      "email": "admin@example.com",
-      "name": "Admin",
-      "role": "admin",
-      "passwordHash": "$2b$10$Q4zlrtQbkDQUN1FAiESe..dkaVFnIZWgCbITANooLcWIGX1JsrWJu",
-      "createdAt": "2026-11-28T07:49:49.779Z"
-    },
-    {
-      "id": "1204fd94-0e1d-4e3a-8e9d-d7d4f3d5d453",
-      "email": "user@example.com",
-      "name": "Nguyễn Văn A",
-      "role": "user",
-      "passwordHash": "$2b$10$1xObvfO5e9nUSSjN17kjvO68zhU34.gavKhZTIIs8ZzdEWF3VWztm",
-      "createdAt": "2026-11-28T07:49:49.779Z"
-    },
-    {
-      "id": "bc00eace-dbae-4357-b3ce-4c83f1488b8c",
-      "email": "test1@example.com",
-      "name": "Test User",
-      "passwordHash": "$2b$10$LQOUvgTRP.petnheeIScu.Xttv6k9Wkga7qdTDdtTN3xeLGWnm89K",
-      "role": "user",
-      "createdAt": "2026-11-28T07:57:03.873Z"
-    },
-    {
-      "id": "c1a8c0ab-4bdf-43b2-a452-6658e0862b43",
-      "email": "binhdctpk04443@gmail.com",
-      "name": "Bình Thanh",
-      "passwordHash": "$2b$10$Elpbcki3BHkfV5oWbG6WN.ZFQRUxw4Kz4fDfEhnRuM4rBhJz.BDSq",
-      "role": "user",
-      "createdAt": "2026-11-28T07:59:08.358Z"
-    },
-    {
-      "id": "e7b185ce-ae92-4333-a3cf-cee56210dea5",
-      "email": "thanhbinh160727@gmail.com",
-      "name": "thanh bình",
-      "passwordHash": "$2b$10$pUTnKVEeGlJgXXgryMfVCO5dLdJnOp0AI9n0MQrPgshlsop3VZgQC",
-      "role": "user",
-      "createdAt": "2026-11-28T08:00:21.695Z"
-    },
-    {
-    {
-      "id": "b4e6ab11-2197-4be3-94bc-ccd7d6866c7a",
-      "email": "emailcuatoi33@gmail.com",
-      "name": "Công Thành Đặng",
-      "passwordHash": "$2b$10$p.jzdCSX2MHa6C.ZeC2Dwe1CfvB0udgqaB02SMyPivvMEsttRUqui",
-      "role": "user",
-      "createdAt": "2026-11-28T08:09:34.862Z"
-    },
-    {
       "id": "73c43c3b-47f7-421d-9004-62720980a600",
       "email": "hoanmmpk04409@gmail.com",
       "name": "hoan",
-      "passwordHash": "$2b$10$ywfspfKgLkLtsEBSoHBr.eNgaekJiAuFWuSoq2Wbp0Zckmryp0gae",
+      "passwordHash": "$2b$10$PiFdnd5t26fZZpnMLcxRD.E46fAF5t7dvIT9UTbGvR/ewHI2oyq6C",
       "role": "user",
-      "createdAt": "2026-11-28T08:15:49.558Z"
+      "createdAt": "2026-11-28T08:15:49.558Z",
+      "updatedAt": "2026-11-28T08:37:43.257Z"
     }
   ],
   "passwordResetOtps": [
@@ -126,10 +78,31 @@
       "expiresAt": "2026-11-28T08:35:09.081Z",
       "used": false,
       "usedAt": null,
-      "invalidatedAt": null,
+      "invalidatedAt": "2026-11-28T08:36:42.079Z",
       "attempts": 0,
       "createdAt": "2026-11-28T08:30:09.081Z"
->>>>>>> hoan
+    },
+    {
+      "id": "bdfc4669-e17a-43a8-acf3-dafcffa2abd9",
+      "email": "hoanmmpk04409@gmail.com",
+      "otpHash": "5eebdfbcd26e0e1bdcaae59d1183b6c5499e584ffe657e88da0dbdda59082d64",
+      "expiresAt": "2026-11-28T08:41:42.079Z",
+      "used": false,
+      "usedAt": null,
+      "invalidatedAt": "2026-11-28T08:37:15.797Z",
+      "attempts": 0,
+      "createdAt": "2026-11-28T08:36:42.079Z"
+    },
+    {
+      "id": "053494f5-3709-4c1b-85bf-90ffd78a7066",
+      "email": "hoanmmpk04409@gmail.com",
+      "otpHash": "58c833b1dc9553b474a57429a430c8dbe23e2a64dd1d57007a2bb1741bb7bea4",
+      "expiresAt": "2026-11-28T08:42:15.797Z",
+      "used": true,
+      "usedAt": "2026-11-28T08:37:43.165Z",
+      "invalidatedAt": null,
+      "attempts": 0,
+      "createdAt": "2026-11-28T08:37:15.797Z"
     }
   ],
   "products": [
