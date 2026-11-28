@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed } from "vue";
 import { useRouter } from 'vue-router';
 import ListProduct from './components/ProductList.vue';
 import ProductListAPI from './components/ProductListAPI.vue';

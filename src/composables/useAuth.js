@@ -59,6 +59,31 @@ export function useAuth() {
     setSession(payload.token, payload.user);
     return payload;
   }
+
+  async function requestForgotPasswordOtp(email) {
+    const response = await apiService.post("/auth/forgot-password", {
+      email: String(email || "").trim(),
+    });
+    return response.data?.data;
+  }
+
+  async function verifyResetOtp(email, otp) {
+    const response = await apiService.post("/auth/verify-otp", {
+      email: String(email || "").trim(),
+      otp: String(otp || "").trim(),
+    });
+    return response.data?.data;
+  }
+
+  async function resetPasswordWithOtp({ email, otp, newPassword }) {
+    const response = await apiService.post("/auth/reset-password", {
+      email: String(email || "").trim(),
+      otp: String(otp || "").trim(),
+      newPassword,
+    });
+    return response.data?.data;
+  }
+
   async function fetchMe() {
     if (!token.value) return null;
     try {
@@ -87,8 +112,10 @@ export function useAuth() {
     setSession,
     login,
     register,
+    requestForgotPasswordOtp,
+    verifyResetOtp,
+    resetPasswordWithOtp,
     logout,
     fetchMe,
   };
 }
-
