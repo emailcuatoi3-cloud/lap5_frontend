@@ -1,9 +1,5 @@
 <script setup>
-<<<<<<< HEAD
 import { ref, computed, watch } from "vue";
-=======
-import { ref, computed } from "vue";
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
 import { useRouter, useRoute } from "vue-router";
 import { useAuth } from "../composables/useAuth.js";
 import apiService from "@/api/api.js";
@@ -15,7 +11,6 @@ const router = useRouter();
 const route = useRoute();
 const { setSession } = useAuth();
 
-<<<<<<< HEAD
 // Chế độ: 'login' (Đăng nhập) hoặc 'register' (Đăng ký)
 const isRegister = ref(route.path === "/register" || route.query.mode === "register");
 
@@ -61,21 +56,6 @@ const login = async () => {
 
   if (!email.value || !password.value) {
     errorMessage.value = "Vui lòng nhập đầy đủ email và mật khẩu";
-=======
-const email = ref("");
-const password = ref("");
-const showPassword = ref(false);
-const isLoading = ref(false);
-const errorMessage = ref("");
-const submitted = ref(false);
-
-const login = async () => {
-  submitted.value = true;
-  errorMessage.value = "";
-
-  if (!email.value || !password.value) {
-    alert("Vui lòng nhập email và mật khẩu");
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
     return;
   }
 
@@ -88,14 +68,8 @@ const login = async () => {
 
     if (response.status === 200 && response.data?.success) {
       const { token, user } = response.data.data;
-<<<<<<< HEAD
       setSession(token, user);
       alert(`Đăng nhập thành công! Xin chào ${user.name || user.email}`);
-=======
-      alert("Đăng nhập thành công");
-      console.log(token);
-      setSession(token, user);
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
 
       const redirectPath =
         typeof route.query.redirect === "string" &&
@@ -104,30 +78,19 @@ const login = async () => {
           : "/";
       await router.push(redirectPath);
     } else {
-<<<<<<< HEAD
       errorMessage.value = "Đăng nhập thất bại!";
-=======
-      alert("Đăng nhập thất bại");
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
     }
   } catch (error) {
     const msg =
       error.response?.data?.error ||
       error.message ||
-<<<<<<< HEAD
       "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin!";
     errorMessage.value = msg;
-=======
-      "Đăng nhập thất bại";
-    errorMessage.value = msg;
-    alert(msg);
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
   } finally {
     isLoading.value = false;
   }
 };
 
-<<<<<<< HEAD
 // 2. Xử lý ĐĂNG KÝ VÀ LƯU VÀO HỆ THỐNG
 const register = async () => {
   submitted.value = true;
@@ -187,8 +150,6 @@ const register = async () => {
 };
 
 // Báo lỗi kiểm tra cho form Đăng nhập
-=======
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
 const emailError = computed(() => {
   if (!submitted.value && !email.value) return "";
   if (!email.value.trim()) return "Vui lòng nhập email";
@@ -204,7 +165,6 @@ const passwordError = computed(() => {
   }
   return "";
 });
-<<<<<<< HEAD
 
 // Báo lỗi kiểm tra cho form Đăng ký
 const regNameError = computed(() => {
@@ -480,89 +440,6 @@ const regConfirmPasswordError = computed(() => {
               </button>
             </div>
           </div>
-=======
-</script>
-
-<template>
-  <div class="row justify-content-center py-5">
-    <div class="col-12 col-sm-9 col-md-6 col-lg-5">
-      <div class="card shadow-sm border-0">
-        <div class="card-body p-4 p-md-5">
-          <h2 class="card-title text-center fw-bold mb-2">Đăng nhập</h2>
-          <p class="text-center text-muted mb-4">
-            Nhập email và mật khẩu để tiếp tục
-          </p>
-
-          <div v-if="errorMessage" class="alert alert-danger py-2" role="alert">
-            {{ errorMessage }}
-          </div>
-
-          <form @submit.prevent="login" novalidate>
-            <div class="mb-3">
-              <label for="login-email" class="form-label fw-semibold"
-                >Email</label
-              >
-              <input
-                id="login-email"
-                v-model.trim="email"
-                type="email"
-                class="form-control"
-                :class="{ 'is-invalid': emailError }"
-                placeholder="name@example.com"
-                autocomplete="email"
-                :disabled="isLoading"
-                required
-              />
-              <div v-if="emailError" class="invalid-feedback">
-                {{ emailError }}
-              </div>
-            </div>
-
-            <div class="mb-4">
-              <label for="login-password" class="form-label fw-semibold"
-                >Mật khẩu</label
-              >
-              <div class="input-group">
-                <input
-                  id="login-password"
-                  v-model="password"
-                  :type="showPassword ? 'text' : 'password'"
-                  class="form-control"
-                  :class="{ 'is-invalid': passwordError }"
-                  placeholder="Nhập mật khẩu"
-                  autocomplete="current-password"
-                  :disabled="isLoading"
-                  required
-                />
-                <button
-                  type="button"
-                  class="btn btn-outline-secondary"
-                  :disabled="isLoading"
-                  @click="showPassword = !showPassword"
-                >
-                  {{ showPassword ? "Ẩn" : "Hiện" }}
-                </button>
-                <div v-if="passwordError" class="invalid-feedback">
-                  {{ passwordError }}
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              class="btn btn-primary w-100 py-2 fw-semibold"
-              :disabled="isLoading"
-            >
-              <span
-                v-if="isLoading"
-                class="spinner-border spinner-border-sm me-2"
-                role="status"
-                aria-hidden="true"
-              ></span>
-              {{ isLoading ? "Đang đăng nhập..." : "Đăng nhập" }}
-            </button>
-          </form>
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
         </div>
       </div>
     </div>

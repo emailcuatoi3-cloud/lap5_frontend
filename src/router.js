@@ -10,12 +10,8 @@ const routes = [
   { path: '/', component: Home },
   { path: '/collection', component: Collection },
   { path: '/product/:id', component: ProductDetail },
-<<<<<<< HEAD
   { path: '/login', component: Login, meta: { guestOnly: true } },
-  { path: '/register', component: Login, meta: { guestOnly: true } },
-=======
-  { path: '/login', component: Login, meta: { guestOnly: true } }
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
+  { path: '/register', component: Login, meta: { guestOnly: true } }
 ]
 
 // Khởi tạo router
@@ -34,8 +30,4 @@ router.beforeEach((to) => {
   }
 })
 
-<<<<<<< HEAD
 export default router
-=======
-export default router
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064

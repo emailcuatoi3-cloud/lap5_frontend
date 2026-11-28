@@ -15,7 +15,6 @@
       "passwordHash": "$2b$10$kxX.VR7Mu4xqG7/HNqcco.STHTBH7pcegubC5.AKgDwVISHyWQfXO",
       "role": "user",
       "createdAt": "2026-11-19T09:11:24.879Z"
-<<<<<<< HEAD
     },
     {
       "id": "8bf4d494-adcc-43b3-8f71-c843fe986f97",
@@ -56,8 +55,6 @@
       "passwordHash": "$2b$10$pUTnKVEeGlJgXXgryMfVCO5dLdJnOp0AI9n0MQrPgshlsop3VZgQC",
       "role": "user",
       "createdAt": "2026-11-28T08:00:21.695Z"
-=======
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
     }
   ],
   "products": [
