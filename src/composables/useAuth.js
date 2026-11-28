@@ -46,7 +46,6 @@ export function useAuth() {
     return payload;
   }
 
-<<<<<<< HEAD
   async function register(name, email, password) {
     const response = await apiService.post("/auth/register", {
       name,
@@ -60,9 +59,6 @@ export function useAuth() {
     setSession(payload.token, payload.user);
     return payload;
   }
-
-=======
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
   async function fetchMe() {
     if (!token.value) return null;
     try {
@@ -90,10 +86,7 @@ export function useAuth() {
     isAuthenticated,
     setSession,
     login,
-<<<<<<< HEAD
     register,
-=======
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
     logout,
     fetchMe,
   };

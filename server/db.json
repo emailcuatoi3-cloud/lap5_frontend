@@ -15,7 +15,6 @@
       "passwordHash": "$2b$10$kxX.VR7Mu4xqG7/HNqcco.STHTBH7pcegubC5.AKgDwVISHyWQfXO",
       "role": "user",
       "createdAt": "2026-11-19T09:11:24.879Z"
-<<<<<<< HEAD
     },
     {
       "id": "8bf4d494-adcc-43b3-8f71-c843fe986f97",
@@ -56,8 +55,14 @@
       "passwordHash": "$2b$10$pUTnKVEeGlJgXXgryMfVCO5dLdJnOp0AI9n0MQrPgshlsop3VZgQC",
       "role": "user",
       "createdAt": "2026-11-28T08:00:21.695Z"
-=======
->>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
+    },
+    {
+      "id": "b4e6ab11-2197-4be3-94bc-ccd7d6866c7a",
+      "email": "emailcuatoi33@gmail.com",
+      "name": "Công Thành Đặng",
+      "passwordHash": "$2b$10$p.jzdCSX2MHa6C.ZeC2Dwe1CfvB0udgqaB02SMyPivvMEsttRUqui",
+      "role": "user",
+      "createdAt": "2026-11-28T08:09:34.862Z"
     }
   ],
   "products": [
