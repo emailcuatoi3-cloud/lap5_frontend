@@ -2,6 +2,7 @@
 import { ref, computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuth } from "../composables/useAuth.js";
+import { useSocialAuth } from "../composables/useSocialAuth.js";
 import apiService from "@/api/api.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -10,13 +11,40 @@ const MIN_PASSWORD_LENGTH = 6;
 const router = useRouter();
 const route = useRoute();
 const { setSession } = useAuth();
+const { loginWithGoogle, loginWithFacebook } = useSocialAuth();
 
 const email = ref("");
 const password = ref("");
 const showPassword = ref(false);
 const isLoading = ref(false);
+const socialLoading = ref("");
 const errorMessage = ref("");
 const submitted = ref(false);
+
+const getRedirectPath = () =>
+  typeof route.query.redirect === "string" &&
+  route.query.redirect.startsWith("/")
+    ? route.query.redirect
+    : "/";
+
+const handleSocialLogin = async (provider) => {
+  errorMessage.value = "";
+  socialLoading.value = provider;
+  try {
+    const result =
+      provider === "google"
+        ? await loginWithGoogle()
+        : await loginWithFacebook();
+
+    setSession(result.token, result.user);
+    await router.push(getRedirectPath());
+  } catch (error) {
+    errorMessage.value =
+      error?.message || `Đăng nhập ${provider} thất bại`;
+  } finally {
+    socialLoading.value = "";
+  }
+};
 
 const login = async () => {
   submitted.value = true;
@@ -146,7 +174,7 @@ const passwordError = computed(() => {
             <button
               type="submit"
               class="btn btn-primary w-100 py-2 fw-semibold"
-              :disabled="isLoading"
+              :disabled="isLoading || Boolean(socialLoading)"
             >
               <span
                 v-if="isLoading"
@@ -158,6 +186,77 @@ const passwordError = computed(() => {
             </button>
           </form>
 
+<<<<<<< HEAD
+          <div class="d-flex align-items-center my-4">
+            <hr class="flex-grow-1 m-0" />
+            <span class="px-3 text-muted small">Hoặc đăng nhập bằng</span>
+            <hr class="flex-grow-1 m-0" />
+          </div>
+
+          <div class="d-grid gap-2">
+            <button
+              type="button"
+              class="btn btn-outline-dark py-2 d-flex align-items-center justify-content-center gap-2 fw-medium"
+              :disabled="isLoading || Boolean(socialLoading)"
+              @click="handleSocialLogin('google')"
+            >
+              <span
+                v-if="socialLoading === 'google'"
+                class="spinner-border spinner-border-sm"
+                role="status"
+                aria-hidden="true"
+              ></span>
+              <svg
+                v-else
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  fill="#EA4335"
+                  d="M12 10.2v3.9h5.5c-.2 1.2-1.5 3.6-5.5 3.6-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.2.8 3.9 1.5l2.7-2.6C16.9 3 14.7 2 12 2 6.5 2 2 6.5 2 12s4.5 10 10 10c5.8 0 9.6-4.1 9.6-9.8 0-.7-.1-1.2-.2-2H12z"
+                />
+              </svg>
+              <span>{{
+                socialLoading === "google"
+                  ? "Đang kết nối Google..."
+                  : "Tiếp tục với Google"
+              }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="btn btn-outline-primary py-2 d-flex align-items-center justify-content-center gap-2 fw-medium"
+              :disabled="isLoading || Boolean(socialLoading)"
+              @click="handleSocialLogin('facebook')"
+            >
+              <span
+                v-if="socialLoading === 'facebook'"
+                class="spinner-border spinner-border-sm"
+                role="status"
+                aria-hidden="true"
+              ></span>
+              <svg
+                v-else
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  fill="#1877F2"
+                  d="M24 12.07C24 5.41 18.63 0 12 0S0 5.41 0 12.07c0 6.02 4.39 11.01 10.13 11.93v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.96h-1.51c-1.49 0-1.95.93-1.95 1.88v2.27h3.33l-.53 3.49h-2.8V24C19.61 23.08 24 18.09 24 12.07z"
+                />
+              </svg>
+              <span>{{
+                socialLoading === "facebook"
+                  ? "Đang kết nối Facebook..."
+                  : "Tiếp tục với Facebook"
+              }}</span>
+            </button>
+          </div>
+=======
           <p class="text-center text-muted small mt-4 mb-0">
             Chưa có tài khoản?
             <router-link
@@ -167,6 +266,7 @@ const passwordError = computed(() => {
               Đăng ký ngay
             </router-link>
           </p>
+>>>>>>> 861018d901e16c9d1c52c55dc632fe604dae3391
         </div>
       </div>
     </div>
