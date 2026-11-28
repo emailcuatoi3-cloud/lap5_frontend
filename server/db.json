@@ -15,6 +15,49 @@
       "passwordHash": "$2b$10$kxX.VR7Mu4xqG7/HNqcco.STHTBH7pcegubC5.AKgDwVISHyWQfXO",
       "role": "user",
       "createdAt": "2026-11-19T09:11:24.879Z"
+<<<<<<< HEAD
+    },
+    {
+      "id": "8bf4d494-adcc-43b3-8f71-c843fe986f97",
+      "email": "admin@example.com",
+      "name": "Admin",
+      "role": "admin",
+      "passwordHash": "$2b$10$Q4zlrtQbkDQUN1FAiESe..dkaVFnIZWgCbITANooLcWIGX1JsrWJu",
+      "createdAt": "2026-11-28T07:49:49.779Z"
+    },
+    {
+      "id": "1204fd94-0e1d-4e3a-8e9d-d7d4f3d5d453",
+      "email": "user@example.com",
+      "name": "Nguyễn Văn A",
+      "role": "user",
+      "passwordHash": "$2b$10$1xObvfO5e9nUSSjN17kjvO68zhU34.gavKhZTIIs8ZzdEWF3VWztm",
+      "createdAt": "2026-11-28T07:49:49.779Z"
+    },
+    {
+      "id": "bc00eace-dbae-4357-b3ce-4c83f1488b8c",
+      "email": "test1@example.com",
+      "name": "Test User",
+      "passwordHash": "$2b$10$LQOUvgTRP.petnheeIScu.Xttv6k9Wkga7qdTDdtTN3xeLGWnm89K",
+      "role": "user",
+      "createdAt": "2026-11-28T07:57:03.873Z"
+    },
+    {
+      "id": "c1a8c0ab-4bdf-43b2-a452-6658e0862b43",
+      "email": "binhdctpk04443@gmail.com",
+      "name": "Bình Thanh",
+      "passwordHash": "$2b$10$Elpbcki3BHkfV5oWbG6WN.ZFQRUxw4Kz4fDfEhnRuM4rBhJz.BDSq",
+      "role": "user",
+      "createdAt": "2026-11-28T07:59:08.358Z"
+    },
+    {
+      "id": "e7b185ce-ae92-4333-a3cf-cee56210dea5",
+      "email": "thanhbinh160727@gmail.com",
+      "name": "thanh bình",
+      "passwordHash": "$2b$10$pUTnKVEeGlJgXXgryMfVCO5dLdJnOp0AI9n0MQrPgshlsop3VZgQC",
+      "role": "user",
+      "createdAt": "2026-11-28T08:00:21.695Z"
+=======
+>>>>>>> 094b7d2e8e304231d2c4fd7364d309b410cd2064
     }
   ],
   "products": [
