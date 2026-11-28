@@ -63,9 +63,14 @@ const chageEmail = (event) => {
             Đăng xuất
           </button>
         </template>
-        <router-link v-else class="btn btn-outline-primary btn-sm" to="/login">
-          Login
-        </router-link>
+        <div v-else class="d-flex align-items-center gap-2">
+          <router-link class="btn btn-outline-primary btn-sm" to="/login">
+            Login
+          </router-link>
+          <router-link class="btn btn-primary btn-sm" to="/register">
+            Đăng ký
+          </router-link>
+        </div>
       </div>
     </nav>
 

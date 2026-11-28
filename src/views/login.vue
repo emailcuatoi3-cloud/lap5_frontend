@@ -186,6 +186,7 @@ const passwordError = computed(() => {
             </button>
           </form>
 
+<<<<<<< HEAD
           <div class="d-flex align-items-center my-4">
             <hr class="flex-grow-1 m-0" />
             <span class="px-3 text-muted small">Hoặc đăng nhập bằng</span>
@@ -255,6 +256,17 @@ const passwordError = computed(() => {
               }}</span>
             </button>
           </div>
+=======
+          <p class="text-center text-muted small mt-4 mb-0">
+            Chưa có tài khoản?
+            <router-link
+              to="/register"
+              class="fw-semibold text-decoration-none"
+            >
+              Đăng ký ngay
+            </router-link>
+          </p>
+>>>>>>> 861018d901e16c9d1c52c55dc632fe604dae3391
         </div>
       </div>
     </div>

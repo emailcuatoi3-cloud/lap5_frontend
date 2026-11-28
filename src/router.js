@@ -3,6 +3,7 @@ import Home from './views/Home.vue'
 import Collection from './views/Collection.vue'
 import ProductDetail from './views/ProductDetail.vue'
 import Login from './views/login.vue'
+import Register from './views/Register.vue'
 import { useAuth } from './composables/useAuth.js'
 
 // Định nghĩa các routes
@@ -10,7 +11,8 @@ const routes = [
   { path: '/', component: Home },
   { path: '/collection', component: Collection },
   { path: '/product/:id', component: ProductDetail },
-  { path: '/login', component: Login, meta: { guestOnly: true } }
+  { path: '/login', component: Login, meta: { guestOnly: true } },
+  { path: '/register', component: Register, meta: { guestOnly: true } }
 ]
 
 // Khởi tạo router

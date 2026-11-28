@@ -46,6 +46,19 @@ export function useAuth() {
     return payload;
   }
 
+  async function register(name, email, password) {
+    const response = await apiService.post("/auth/register", {
+      name,
+      email,
+      password,
+    });
+    const payload = response.data?.data;
+    if (!payload?.token || !payload?.user) {
+      throw new Error("Phản hồi đăng ký không hợp lệ");
+    }
+    setSession(payload.token, payload.user);
+    return payload;
+  }
   async function fetchMe() {
     if (!token.value) return null;
     try {
@@ -73,6 +86,7 @@ export function useAuth() {
     isAuthenticated,
     setSession,
     login,
+    register,
     logout,
     fetchMe,
   };
