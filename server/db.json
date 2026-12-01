@@ -57,15 +57,16 @@
       "createdAt": "2026-11-28T08:00:21.695Z"
     }
   ],
+  "passwordResetOtps": [],
   "products": [
     {
-      "id": "SP001",
       "ten": "Điện Thoại Thông Minh X1",
+      "danh_muc": "Khác",
       "gia": 12500000,
-      "mo_ta": "Màn hình OLED 6.5 inch, camera 64MP, pin 5000mAh sạc siêu tốc.",
+      "ton_kho": 45,
       "hinh_anh": "https://picsum.photos/400/400?random=1",
-      "so_luong": 1,
-      "ton_kho": 45
+      "mo_ta": "Màn hình OLED 6.5 inch, camera 64MP, pin 5000mAh sạc siêu tốc.",
+      "id": "SP001"
     },
     {
       "id": "SP002",
@@ -93,15 +94,6 @@
       "hinh_anh": "https://picsum.photos/400/400?random=4",
       "so_luong": 1,
       "ton_kho": 55
-    },
-    {
-      "id": "SP005",
-      "ten": "Đồng Hồ Thông Minh Sport Fit",
-      "gia": 1200000,
-      "mo_ta": "Đo nhịp tim, nồng độ oxy trong máu SpO2, theo dõi giấc ngủ, chống nước 5ATM.",
-      "hinh_anh": "https://picsum.photos/400/400?random=5",
-      "so_luong": 1,
-      "ton_kho": 30
     },
     {
       "id": "SP006",
@@ -149,12 +141,30 @@
       "ton_kho": 90
     },
     {
-      "id": "yVQBNGD_kmM",
+      "ten": "Đồng Hồ Thông Minh Sport",
+      "danh_muc": "Khác",
+      "gia": 1200000,
+      "ton_kho": 30,
+      "hinh_anh": "https://picsum.photos/400/400?random=5",
+      "mo_ta": "Đo nhịp tim, nồng độ oxy trong máu SpO2, theo dõi giấc ngủ, chống nước 5ATM.",
+      "id": "0SfRAx44fjA"
+    },
+    {
+      "id": "C9gX9sLPsEg",
       "ten": "iphone",
       "mo_ta": "iPhone Duo gây ấn tượng với thiết kế màn hình gập độc đáo, mang đến không gian hiển thị rộng rãi khi mở máy. Với bộ hình nền được thiết kế phù hợp cho từng màn hình, người dùng có thể tạo diện mạo mới mẻ và đồng nhất cho thiết bị.",
       "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
       "gia": 25000000,
       "ton_kho": 100
+    },
+    {
+      "ten": "Bàn Phím Cơ Không Dây K8 #699",
+      "danh_muc": "Khác",
+      "gia": 300000,
+      "ton_kho": 0,
+      "hinh_anh": "https://picsum.photos/400/400?random=699",
+      "mo_ta": "Sản phẩm mẫu Bàn Phím Cơ Không Dây K8, thiết kế hiện đại, bảo hành chính hãng 12 tháng.",
+      "id": "Se1_E4Lm4Uc"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"

@@ -1,12 +1,16 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted } from "vue";
 import { useRouter } from 'vue-router';
 import ListProduct from './components/ProductList.vue';
 import ProductListAPI from './components/ProductListAPI.vue';
+import { storeToRefs } from 'pinia';
 import { useAuth } from './composables/useAuth.js';
+import { useCartStore } from './stores/cart.js';
 
 const router = useRouter();
 const { user, isAuthenticated, logout, fetchMe } = useAuth();
+const cartStore = useCartStore();
+const { totalItems } = storeToRefs(cartStore);
 
 onMounted(() => {
   fetchMe();
@@ -53,6 +57,13 @@ const chageEmail = (event) => {
       <div class="navbar-nav me-auto gap-2 flex-row">
         <router-link class="nav-link" to="/">Home</router-link>
         <router-link class="nav-link" to="/collection">Collection</router-link>
+        <router-link class="nav-link" to="/products-manage">Quản lý SP</router-link>
+        <router-link class="nav-link d-flex align-items-center gap-1" to="/cart">
+          <span>Giỏ hàng</span>
+          <span v-if="totalItems > 0" class="badge rounded-pill bg-primary">
+            {{ totalItems }}
+          </span>
+        </router-link>
       </div>
       <div class="d-flex align-items-center gap-3">
         <template v-if="isAuthenticated">
@@ -63,14 +74,14 @@ const chageEmail = (event) => {
             Đăng xuất
           </button>
         </template>
-        <template v-else>
+        <div v-else class="d-flex align-items-center gap-2">
           <router-link class="btn btn-outline-primary btn-sm" to="/login">
-            Đăng nhập
+            Login
           </router-link>
           <router-link class="btn btn-primary btn-sm" to="/register">
             Đăng ký
           </router-link>
-        </template>
+        </div>
       </div>
     </nav>
 
