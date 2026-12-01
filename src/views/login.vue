@@ -204,10 +204,10 @@ const passwordError = computed(() => {
             </button>
           </form>
 
-          <div class="d-flex align-items-center my-3">
-            <hr class="flex-grow-1 my-0" />
-            <span class="px-2 text-muted small">hoặc đăng nhập với</span>
-            <hr class="flex-grow-1 my-0" />
+          <div class="d-flex align-items-center my-4">
+            <hr class="flex-grow-1 m-0" />
+            <span class="px-3 text-muted small">Hoặc đăng nhập bằng</span>
+            <hr class="flex-grow-1 m-0" />
           </div>
 
           <div class="d-grid gap-2">
@@ -243,7 +243,6 @@ const passwordError = computed(() => {
               <span>Đăng nhập với Facebook</span>
             </button>
           </div>
-
           <div class="text-center mt-4">
             <span class="text-muted small">Chưa có tài khoản? </span>
             <router-link to="/register" class="fw-bold text-decoration-none small">

@@ -3,10 +3,35 @@ import { defineStore } from "pinia";
 
 const CART_STORAGE_KEY = "cart_items";
 
+const DEFAULT_CART_ITEMS = [
+  {
+    id: 1,
+    ten: "Áo Thun Cotton Basic",
+    danh_muc: "Thời trang",
+    gia: 199000,
+    ton_kho: 15,
+    hinh_anh: "https://placehold.co/120x120?text=Ao+Thun",
+    quantity: 1,
+  },
+  {
+    id: 2,
+    ten: "Quần Jeans Slim Fit",
+    danh_muc: "Thời trang",
+    gia: 450000,
+    ton_kho: 10,
+    hinh_anh: "https://placehold.co/120x120?text=Quan+Jeans",
+    quantity: 2,
+  },
+];
+
 function readStoredCart() {
   try {
     const raw = localStorage.getItem(CART_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
+    if (raw === null) {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(DEFAULT_CART_ITEMS));
+      return [...DEFAULT_CART_ITEMS];
+    }
+    const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
