@@ -16,7 +16,7 @@ const ALLOWED = new Set(
     (process.env.PUBLIC_COLLECTIONS || DEFAULT_COLLECTIONS.join(","))
         .split(",")
         .map((s) => s.trim())
-        .filter((s) => s && s !== "users" && s !== "passwordResetOtps" && !s.startsWith("$")),
+        .filter((s) => s && s !== "users" && s !== "passwordResetOtps" && s !== "orders" && !s.startsWith("$")),
 );
 const RESERVED_QUERY_KEYS = new Set(["_sort", "_page", "_per_page", "_embed", "_where"]);
 
