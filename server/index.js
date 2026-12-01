@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import { authRouter } from "./auth/routes.js";
 import { requireAuth, requireRole } from "./auth/middleware.js";
+import { paymentRouter } from "./payment/routes.js";
 import { resourceRouter } from "./resources.js";
 
 // 3005 = VITE_API_BASE_URL của frontend (thay cho json-server cũ)
@@ -29,6 +30,7 @@ app.use(
 app.use(express.json({ limit: "100kb" }));
 
 app.use("/auth", authRouter);
+app.use("/api", paymentRouter);
 
 // Ví dụ route cần đăng nhập
 app.get("/api/profile", requireAuth, (req, res) => {

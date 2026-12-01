@@ -34,10 +34,12 @@ const router = useRouter();
 const cartStore = useCartStore();
 const { items, totalItems, totalPrice } = storeToRefs(cartStore);
 const { addToCart, updateQuantity, removeFromCart, clearCart } = cartStore;
-const { isAuthenticated, user } = useAuth();
+const { isAuthenticated } = useAuth();
 
 const orderMessage = ref("");
+const checkoutError = ref("");
 const isSeeding = ref(false);
+const isSubmitting = ref(false);
 
 const handleSeedCart = async () => {
   isSeeding.value = true;
@@ -73,11 +75,37 @@ const handleCheckout = async () => {
     return;
   }
 
-  const customerName = user.value?.name || user.value?.email || "quý khách";
-  const count = totalItems.value;
-  const total = formatCurrency(totalPrice.value);
-  clearCart();
-  orderMessage.value = `Đặt hàng thành công cho ${customerName}! (${count} sản phẩm, tổng thanh toán ${total}).`;
+  checkoutError.value = "";
+  isSubmitting.value = true;
+  try {
+    const response = await apiService.post("/api/orders", {
+      items: items.value.map((item) => ({
+        id: item.id,
+        ten: item.ten,
+        gia: item.gia,
+        hinh_anh: item.hinh_anh,
+        quantity: item.quantity,
+      })),
+    });
+
+    const createdCode = response.data?.data?.code;
+    if (!createdCode) {
+      throw new Error("Không nhận được mã đơn hàng từ server");
+    }
+
+    await router.push(`/payment/${createdCode}`);
+  } catch (err) {
+    if (err?.response?.status === 401) {
+      await router.push({ path: "/login", query: { redirect: "/cart" } });
+      return;
+    }
+    checkoutError.value =
+      err?.response?.data?.error ||
+      err?.message ||
+      "Không thể tạo đơn hàng thanh toán. Vui lòng thử lại.";
+  } finally {
+    isSubmitting.value = false;
+  }
 };
 </script>
 
@@ -98,6 +126,14 @@ const handleCheckout = async () => {
       >
         Xóa tất cả
       </button>
+    </div>
+
+    <div
+      v-if="checkoutError"
+      class="alert alert-danger"
+      role="alert"
+    >
+      {{ checkoutError }}
     </div>
 
     <div
@@ -243,9 +279,11 @@ const handleCheckout = async () => {
             <button
               type="button"
               class="btn btn-primary w-100 py-2 fw-semibold mb-2"
+              :disabled="isSubmitting"
               @click="handleCheckout"
             >
-              {{ isAuthenticated ? "Thanh toán" : "Đăng nhập để thanh toán" }}
+              <template v-if="isSubmitting">Đang tạo đơn hàng...</template>
+              <template v-else>{{ isAuthenticated ? "Thanh toán qua SePay (VietQR)" : "Đăng nhập để thanh toán" }}</template>
             </button>
             <router-link to="/" class="btn btn-outline-secondary w-100">
               Tiếp tục mua sắm
