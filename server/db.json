@@ -24,6 +24,14 @@
       "role": "user",
       "createdAt": "2026-11-28T08:15:49.558Z",
       "updatedAt": "2026-11-28T08:37:43.257Z"
+    },
+    {
+      "id": "1da326a5-cae9-46d3-8457-8770ab295a1a",
+      "email": "thanhbinh160727@gmail.com",
+      "name": "fấdf",
+      "passwordHash": "$2b$10$sONLYt95QD1MfVlLjjmG0OszSMDq485xX/gfD59V1plxLKK0pgnXi",
+      "role": "user",
+      "createdAt": "2026-11-28T08:46:31.175Z"
     }
   ],
   "passwordResetOtps": [
@@ -103,6 +111,186 @@
       "invalidatedAt": null,
       "attempts": 0,
       "createdAt": "2026-11-28T08:37:15.797Z"
+    },
+    {
+      "id": "c9280eed-2d10-4186-8099-0f8c2c0bfa05",
+      "email": "hoanmmpk04409@gmail.com",
+      "otpHash": "21eb59dfd5bd3543e147864fad3963975ca01547aaf53fc0743b6af18e935e7c",
+      "expiresAt": "2026-11-28T08:50:30.901Z",
+      "used": false,
+      "usedAt": null,
+      "invalidatedAt": null,
+      "attempts": 0,
+      "createdAt": "2026-11-28T08:45:30.901Z"
+    },
+    {
+      "id": "9e9c5db4-d413-4759-87cf-77fff148d458",
+      "email": "thanhbinh160727@gmail.com",
+      "otpHash": "8c2dae1f31c7fb9e927d36e967081070275b42029be8e68c0fd99b6b7be0367d",
+      "expiresAt": "2026-11-28T08:51:37.320Z",
+      "used": false,
+      "usedAt": null,
+      "invalidatedAt": null,
+      "attempts": 0,
+      "createdAt": "2026-11-28T08:46:37.320Z"
+    }
+  ],
+  "orders": [
+    {
+      "id": "ea7d3135-cfe9-4614-a8ed-7950822413d3",
+      "code": "ORD2612014C1B8C",
+      "userId": "1da326a5-cae9-46d3-8457-8770ab295a1a",
+      "customerName": "fấdf",
+      "customerEmail": "thanhbinh160727@gmail.com",
+      "items": [
+        {
+          "id": "3dp2dM_8hfU",
+          "ten": "iphone",
+          "gia": 2000,
+          "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
+          "quantity": 1,
+          "subtotal": 2000
+        }
+      ],
+      "totalAmount": 2000,
+      "status": "paid",
+      "paymentMethod": "sepay_vietqr",
+      "paidAmount": 2000,
+      "transactionId": "104011894",
+      "referenceCode": "FT26335030780105",
+      "gateway": "MBBank",
+      "transferContent": "159604853912-ORD2612014C1B8C-CHUYEN TIEN-OQCH000PdOMP-MOMO159604853912MOMO",
+      "paidAt": "2026-12-01T08:27:09.088Z",
+      "createdAt": "2026-12-01T08:08:30.608Z",
+      "updatedAt": "2026-12-01T08:27:09.088Z"
+    },
+    {
+      "id": "e7477277-3b6d-4e53-809d-64589956c12b",
+      "code": "ORD26120101EE07",
+      "userId": "1da326a5-cae9-46d3-8457-8770ab295a1a",
+      "customerName": "fấdf",
+      "customerEmail": "thanhbinh160727@gmail.com",
+      "items": [
+        {
+          "id": "3dp2dM_8hfU",
+          "ten": "iphone",
+          "gia": 2000,
+          "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
+          "quantity": 1,
+          "subtotal": 2000
+        }
+      ],
+      "totalAmount": 2000,
+      "status": "pending",
+      "paymentMethod": "sepay_vietqr",
+      "paidAmount": 0,
+      "transactionId": null,
+      "referenceCode": null,
+      "gateway": null,
+      "transferContent": null,
+      "paidAt": null,
+      "createdAt": "2026-12-01T08:18:14.610Z",
+      "updatedAt": "2026-12-01T08:18:14.610Z"
+    },
+    {
+      "id": "c37bf8f6-9334-4781-8653-f6da26c482bc",
+      "code": "ORD261201BFF533",
+      "userId": "1da326a5-cae9-46d3-8457-8770ab295a1a",
+      "customerName": "fấdf",
+      "customerEmail": "thanhbinh160727@gmail.com",
+      "items": [
+        {
+          "id": "CRoc3FhS7wQ",
+          "ten": "Áo Thun Cotton Nam Cổ Tròn",
+          "gia": 3000,
+          "hinh_anh": "https://picsum.photos/400/400?random=9",
+          "quantity": 1,
+          "subtotal": 3000
+        }
+      ],
+      "totalAmount": 3000,
+      "status": "paid",
+      "paymentMethod": "sepay_vietqr",
+      "paidAmount": 3000,
+      "transactionId": "104016512",
+      "referenceCode": "FT26335686379330",
+      "gateway": "MBBank",
+      "transferContent": "159607223667-ORD261201BFF533-CHUYEN TIEN-OQCH000PdTeM-MOMO159607223667MOMO",
+      "paidAt": "2026-12-01T08:28:42.270Z",
+      "createdAt": "2026-12-01T08:28:01.368Z",
+      "updatedAt": "2026-12-01T08:28:42.270Z"
+    },
+    {
+      "id": "fe128271-3852-4af9-94ab-72d94f4deccd",
+      "code": "ORD261201A95B32",
+      "userId": "1da326a5-cae9-46d3-8457-8770ab295a1a",
+      "customerName": "fấdf",
+      "customerEmail": "thanhbinh160727@gmail.com",
+      "items": [
+        {
+          "id": "SP001",
+          "ten": "Điện Thoại Thông Minh X1",
+          "gia": 12500000,
+          "hinh_anh": "https://picsum.photos/400/400?random=1",
+          "quantity": 1,
+          "subtotal": 12500000
+        },
+        {
+          "id": "SP002",
+          "ten": "Tai Nghe Bluetooth Không Dây Pro",
+          "gia": 850000,
+          "hinh_anh": "https://picsum.photos/400/400?random=2",
+          "quantity": 2,
+          "subtotal": 1700000
+        },
+        {
+          "id": "SP003",
+          "ten": "Balo Du Lịch Chống Nước",
+          "gia": 450000,
+          "hinh_anh": "https://picsum.photos/400/400?random=3",
+          "quantity": 2,
+          "subtotal": 900000
+        }
+      ],
+      "totalAmount": 15100000,
+      "status": "pending",
+      "paymentMethod": "sepay_vietqr",
+      "paidAmount": 0,
+      "transactionId": null,
+      "referenceCode": null,
+      "gateway": null,
+      "transferContent": null,
+      "paidAt": null,
+      "createdAt": "2026-12-01T08:35:37.432Z",
+      "updatedAt": "2026-12-01T08:35:37.432Z"
+    },
+    {
+      "id": "8fb97502-f0ed-4d5c-8791-d3e7046eafdf",
+      "code": "ORD2612017F67CC",
+      "userId": "1da326a5-cae9-46d3-8457-8770ab295a1a",
+      "customerName": "fấdf",
+      "customerEmail": "thanhbinh160727@gmail.com",
+      "items": [
+        {
+          "id": "3dp2dM_8hfU",
+          "ten": "iphone",
+          "gia": 2000,
+          "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
+          "quantity": 1,
+          "subtotal": 2000
+        }
+      ],
+      "totalAmount": 2000,
+      "status": "paid",
+      "paymentMethod": "sepay_vietqr",
+      "paidAmount": 2000,
+      "transactionId": "104018346",
+      "referenceCode": "FT26335004752303",
+      "gateway": "MBBank",
+      "transferContent": "ORD2612017F67CC",
+      "paidAt": "2026-12-01T08:36:31.561Z",
+      "createdAt": "2026-12-01T08:36:10.642Z",
+      "updatedAt": "2026-12-01T08:36:31.561Z"
     }
   ],
   "products": [
@@ -203,6 +391,30 @@
       "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
       "gia": 25000000,
       "ton_kho": 100
+    },
+    {
+      "id": "3dp2dM_8hfU",
+      "ten": "iphone",
+      "mo_ta": "iPhone Duo gây ấn tượng với thiết kế màn hình gập độc đáo, mang đến không gian hiển thị rộng rãi khi mở máy. Với bộ hình nền được thiết kế phù hợp cho từng màn hình, người dùng có thể tạo diện mạo mới mẻ và đồng nhất cho thiết bị.",
+      "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
+      "gia": 2000,
+      "ton_kho": 100
+    },
+    {
+      "id": "2nMG5H5-CNg",
+      "ten": "iphone",
+      "mo_ta": "iPhone Duo gây ấn tượng với thiết kế màn hình gập độc đáo, mang đến không gian hiển thị rộng rãi khi mở máy. Với bộ hình nền được thiết kế phù hợp cho từng màn hình, người dùng có thể tạo diện mạo mới mẻ và đồng nhất cho thiết bị.",
+      "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
+      "gia": 2000,
+      "ton_kho": 100
+    },
+    {
+      "id": "CRoc3FhS7wQ",
+      "ten": "Áo Thun Cotton Nam Cổ Tròn",
+      "mo_ta": "100% cotton co giãn 4 chiều, thấm hút mồ hôi tốt, form chuẩn châu Á.",
+      "hinh_anh": "https://picsum.photos/400/400?random=9",
+      "gia": 3000,
+      "ton_kho": 500
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"

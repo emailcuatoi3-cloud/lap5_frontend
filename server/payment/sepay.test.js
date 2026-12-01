@@ -1,0 +1,279 @@
+import { after, beforeEach, test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import express from "express";
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "lap5-sepay-test-"));
+const tempDbPath = path.join(tempDir, "db.json");
+fs.writeFileSync(tempDbPath, JSON.stringify({ users: [], passwordResetOtps: [], orders: [], products: [] }, null, 2));
+
+process.env.DB_PATH = tempDbPath;
+process.env.JWT_SECRET = "test-secret-test-secret-test-secret-1234";
+process.env.SEPAY_BANK_CODE = "MBBank";
+process.env.SEPAY_BANK_NAME = "MB Bank";
+process.env.SEPAY_BANK_BIN = "970422";
+process.env.SEPAY_ACCOUNT_NUMBER = "0898383246";
+process.env.SEPAY_ACCOUNT_NAME = "MA MINH HOAN";
+process.env.SEPAY_ORDER_PREFIX = "ORD";
+process.env.SEPAY_WEBHOOK_KEY = "TEST_WEBHOOK_KEY_123456";
+process.env.SEPAY_API_TOKEN = "TEST_API_TOKEN_123456";
+
+const { db } = await import("../db.js");
+const { createToken } = await import("../auth/jwt.js");
+const { createPaymentRouter } = await import("./routes.js");
+const { extractOrderCode, buildSepayQrUrl } = await import("./sepay.js");
+const { resourceRouter } = await import("../resources.js");
+
+let mockSepayTransactions = [];
+let lastFetchCall = null;
+
+const mockFetch = async (url, options = {}) => {
+    lastFetchCall = { url, options };
+    return {
+        ok: true,
+        status: 200,
+        async json() {
+            return { status: 200, transactions: mockSepayTransactions };
+        },
+    };
+};
+
+const app = express();
+app.use(express.json());
+app.use("/api", createPaymentRouter({ fetchImpl: mockFetch }));
+app.use("/", resourceRouter);
+
+const server = await new Promise((resolve) => {
+    const s = app.listen(0, () => resolve(s));
+});
+const baseUrl = `http://127.0.0.1:${server.address().port}`;
+const userToken = createToken({ sub: "u-1", email: "buyer@example.com", role: "user" });
+
+after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+beforeEach(async () => {
+    mockSepayTransactions = [];
+    lastFetchCall = null;
+    db.data = {
+        users: [
+            {
+                id: "u-1",
+                email: "buyer@example.com",
+                name: "Người Mua Test",
+                passwordHash: "hash",
+                role: "user",
+                createdAt: new Date().toISOString(),
+            },
+        ],
+        passwordResetOtps: [],
+        orders: [],
+        products: [
+            {
+                id: "SP001",
+                ten: "Sản phẩm test",
+                gia: 50000,
+                hinh_anh: "https://example.com/sp1.png",
+                ton_kho: 10,
+            },
+        ],
+    };
+    await db.write();
+});
+
+async function createSampleOrder(quantity = 2) {
+    const res = await fetch(`${baseUrl}/api/orders`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${userToken}`,
+        },
+        body: JSON.stringify({
+            items: [{ id: "SP001", quantity }],
+        }),
+    });
+    const json = await res.json();
+    return { status: res.status, json };
+}
+
+test("extractOrderCode: tách chính xác mã ORD và bỏ qua tiền tố BMT của web khác", () => {
+    assert.equal(extractOrderCode("ORD261201AABBCC", "ORD"), "ORD261201AABBCC");
+    assert.equal(extractOrderCode("MBVCB.12345.ord261201aabbcc.CT tu...", "ORD"), "ORD261201AABBCC");
+    assert.equal(
+        extractOrderCode("159604853912-ORD2612014C1B8C-CHUYEN TIEN-OQCH000PdOMP-MOMO159604853912MOMO", "ORD"),
+        "ORD2612014C1B8C",
+    );
+    assert.equal(extractOrderCode("Thanh toan BMT261201AABBCC", "ORD"), null);
+    assert.equal(extractOrderCode("O5CH7L8598EF-BMT202611304768", "ORD"), null);
+    assert.equal(extractOrderCode("MYORD261201AABBCC", "ORD"), null);
+});
+
+test("POST /api/orders: tạo đơn với tiền tố ORD và sinh VietQR đúng cấu hình", async () => {
+    const { status, json } = await createSampleOrder(2);
+    assert.equal(status, 201);
+    assert.equal(json.success, true);
+
+    const order = json.data;
+    assert.ok(order.code.startsWith("ORD"));
+    assert.equal(order.totalAmount, 100000);
+    assert.equal(order.status, "pending");
+    assert.equal(order.confirmed, false);
+    assert.equal(
+        order.qrUrl,
+        buildSepayQrUrl({ amount: 100000, orderCode: order.code }),
+    );
+    assert.ok(order.qrUrl.includes("acc=0898383246"));
+    assert.ok(order.qrUrl.includes("bank=MBBank"));
+    assert.ok(order.qrUrl.includes("amount=100000"));
+    assert.ok(order.qrUrl.includes(`des=${order.code}`));
+});
+
+test("POST /api/payment/sepay-webhook: từ chối khi sai Authorization Apikey", async () => {
+    const res = await fetch(`${baseUrl}/api/payment/sepay-webhook`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: "Apikey WRONG_KEY",
+        },
+        body: JSON.stringify({ transferType: "in", content: "ORD261201AAAAAA", transferAmount: 100000 }),
+    });
+    assert.equal(res.status, 401);
+});
+
+test("POST /api/payment/sepay-webhook: bỏ qua giao dịch tiền ra hoặc mã BMT web khác", async () => {
+    const resOut = await fetch(`${baseUrl}/api/payment/sepay-webhook`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: "Apikey TEST_WEBHOOK_KEY_123456",
+        },
+        body: JSON.stringify({ transferType: "out", content: "ORD261201AAAAAA", transferAmount: 100000 }),
+    });
+    assert.equal(resOut.status, 200);
+    assert.equal((await resOut.json()).ignored, true);
+
+    const resBmt = await fetch(`${baseUrl}/api/payment/sepay-webhook`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: "Apikey TEST_WEBHOOK_KEY_123456",
+        },
+        body: JSON.stringify({ transferType: "in", content: "Chuyen khoan BMT99887766", transferAmount: 100000 }),
+    });
+    assert.equal(resBmt.status, 200);
+    assert.equal((await resBmt.json()).ignored, true);
+});
+
+test("POST /api/payment/sepay-webhook: kiểm tra đủ tiền, cập nhật paid và trả về { success: true }", async () => {
+    const { json: created } = await createSampleOrder(2); // 100,000 VND
+    const code = created.data.code;
+
+    // Thiếu tiền -> 400
+    const underPaid = await fetch(`${baseUrl}/api/payment/sepay-webhook`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: "Apikey TEST_WEBHOOK_KEY_123456",
+        },
+        body: JSON.stringify({
+            id: 9001,
+            transferType: "in",
+            content: `MBVCB.123.${code}.CT`,
+            transferAmount: 90000,
+        }),
+    });
+    assert.equal(underPaid.status, 400);
+
+    // Đủ tiền -> 200 { success: true }
+    const paidRes = await fetch(`${baseUrl}/api/payment/sepay-webhook`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: "Apikey TEST_WEBHOOK_KEY_123456",
+        },
+        body: JSON.stringify({
+            id: 9002,
+            gateway: "MBBank",
+            referenceCode: "FT2633500123",
+            transferType: "in",
+            content: `MBVCB.123.${code}.CT`,
+            transferAmount: 100000,
+        }),
+    });
+    assert.equal(paidRes.status, 200);
+    assert.deepEqual(await paidRes.json(), { success: true });
+
+    // Kiểm tra lại status -> không cần fallback, confirmed: true ngay từ DB
+    const statusRes = await fetch(`${baseUrl}/api/orders/${code}/status`);
+    const statusJson = await statusRes.json();
+    assert.equal(statusRes.status, 200);
+    assert.equal(statusJson.data.confirmed, true);
+    assert.equal(statusJson.data.status, "paid");
+    assert.equal(statusJson.data.source, "database");
+    assert.equal(lastFetchCall, null);
+
+    // Webhook gửi lại lần 2 -> không báo lỗi, trả alreadyPaid
+    const dupRes = await fetch(`${baseUrl}/api/payment/sepay-webhook`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: "Apikey TEST_WEBHOOK_KEY_123456",
+        },
+        body: JSON.stringify({
+            id: 9002,
+            transferType: "in",
+            content: code,
+            transferAmount: 100000,
+        }),
+    });
+    assert.equal(dupRes.status, 200);
+    assert.equal((await dupRes.json()).alreadyPaid, true);
+});
+
+test("GET /api/orders/:code/status: fallback gọi SePay transactions/list với Bearer token + User-Agent và tự cập nhật DB", async () => {
+    const { json: created } = await createSampleOrder(1); // 50,000 VND
+    const code = created.data.code;
+
+    // Lần 1: SePay chưa có giao dịch -> confirmed: false
+    const pendingRes = await fetch(`${baseUrl}/api/orders/${code}/status`);
+    const pendingJson = await pendingRes.json();
+    assert.equal(pendingRes.status, 200);
+    assert.equal(pendingJson.data.confirmed, false);
+    assert.equal(lastFetchCall.url, "https://my.sepay.vn/userapi/transactions/list?limit=5");
+    assert.equal(lastFetchCall.options.headers.Authorization, "Bearer TEST_API_TOKEN_123456");
+    assert.ok(lastFetchCall.options.headers["User-Agent"].includes("Mozilla/5.0"));
+
+    // Lần 2: SePay trả về giao dịch BMT khác + giao dịch ORD khớp đủ tiền
+    mockSepayTransactions = [
+        {
+            id: "111",
+            amount_in: "50000.00",
+            transaction_content: "BMT99999999",
+        },
+        {
+            id: "222",
+            bank_brand_name: "MBBank",
+            reference_number: "FT99887766",
+            amount_in: "50000.00",
+            transaction_content: `Thanh toan don ${code}`,
+        },
+    ];
+
+    const paidRes = await fetch(`${baseUrl}/api/orders/${code}/status`);
+    const paidJson = await paidRes.json();
+    assert.equal(paidRes.status, 200);
+    assert.equal(paidJson.data.confirmed, true);
+    assert.equal(paidJson.data.status, "paid");
+    assert.equal(paidJson.data.source, "sepay_fallback");
+    assert.equal(paidJson.data.referenceCode, "FT99887766");
+    assert.equal(db.data.orders[0].status, "paid");
+});
+
+test("resourceRouter: không public collection orders", async () => {
+    const res = await fetch(`${baseUrl}/orders`);
+    assert.equal(res.status, 404);
+});
