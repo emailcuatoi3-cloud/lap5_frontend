@@ -8,6 +8,7 @@ import ForgotPassword from './views/ForgotPassword.vue'
 import Cart from './views/Cart.vue'
 import ProductAdmin from './views/ProductAdmin.vue'
 import Payment from './views/Payment.vue'
+import Orders from './views/Orders.vue'
 import { useAuth } from './composables/useAuth.js'
 
 // Định nghĩa các routes
@@ -17,6 +18,7 @@ const routes = [
   { path: '/product/:id', component: ProductDetail },
   { path: '/cart', component: Cart },
   { path: '/products-manage', component: ProductAdmin },
+  { path: '/orders', component: Orders, meta: { requiresAuth: true } },
   { path: '/payment/:code', component: Payment, meta: { requiresAuth: true } },
   { path: '/login', component: Login, meta: { guestOnly: true } },
   { path: '/register', component: Register, meta: { guestOnly: true } },

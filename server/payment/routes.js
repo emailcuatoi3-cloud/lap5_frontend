@@ -1,7 +1,15 @@
 import { Router } from "express";
 import { requireAuth } from "../auth/middleware.js";
 import { findUserById } from "../auth/userStore.js";
-import { createOrder, findOrderByCode, markOrderAsPaid } from "./orderStore.js";
+import {
+    ORDER_STATUSES,
+    PAID_ORDER_STATUSES,
+    createOrder,
+    findOrderByCode,
+    listOrders,
+    markOrderAsPaid,
+    updateOrderStatus,
+} from "./orderStore.js";
 import {
     buildSepayQrUrl,
     extractOrderCode,
@@ -16,11 +24,12 @@ const ok = (res, data, status = 200) => res.status(status).json({ success: true,
 const fail = (res, status, error) => res.status(status).json({ success: false, data: null, error });
 
 function buildOrderStatusPayload(order, config, extra = {}) {
+    const isPaid = PAID_ORDER_STATUSES.has(order.status) || Boolean(order.paidAt && order.status !== "cancelled");
     return {
         id: order.id,
         code: order.code,
         status: order.status,
-        confirmed: order.status === "paid",
+        confirmed: isPaid,
         totalAmount: order.totalAmount,
         paidAmount: order.paidAmount,
         paidAt: order.paidAt,
@@ -28,8 +37,11 @@ function buildOrderStatusPayload(order, config, extra = {}) {
         referenceCode: order.referenceCode,
         gateway: order.gateway,
         customerName: order.customerName,
+        customerEmail: order.customerEmail,
+        statusNote: order.statusNote || "",
         items: order.items,
         createdAt: order.createdAt,
+        updatedAt: order.updatedAt,
         qrUrl: buildSepayQrUrl({ amount: order.totalAmount, orderCode: order.code, config }),
         bankInfo: getPublicBankInfo(config),
         ...extra,
@@ -39,6 +51,20 @@ function buildOrderStatusPayload(order, config, extra = {}) {
 export function createPaymentRouter({ fetchImpl } = {}) {
     const router = Router();
     const inFlightFallbackChecks = new Map();
+
+    // GET /api/orders -> Danh sách đơn hàng (hỗ trợ lọc ?status=...&q=...&scope=mine)
+    router.get("/orders", requireAuth, (req, res) => {
+        const config = getSepayConfig();
+        const orders = listOrders({
+            status: req.query?.status,
+            search: req.query?.q,
+            userId: req.query?.scope === "mine" ? req.user.sub : "",
+        });
+        return ok(
+            res,
+            orders.map((order) => buildOrderStatusPayload(order, config)),
+        );
+    });
 
     // POST /api/orders -> Tạo đơn hàng mới từ giỏ hàng để lấy mã đơn ORD... và VietQR động
     router.post("/orders", requireAuth, async (req, res, next) => {
@@ -72,8 +98,12 @@ export function createPaymentRouter({ fetchImpl } = {}) {
                 return fail(res, 404, "Không tìm thấy đơn hàng");
             }
 
-            if (order.status === "paid") {
+            if (PAID_ORDER_STATUSES.has(order.status)) {
                 return ok(res, buildOrderStatusPayload(order, config, { source: "database" }));
+            }
+
+            if (order.status === "cancelled") {
+                return ok(res, buildOrderStatusPayload(order, config, { source: "database", confirmed: false }));
             }
 
             let fallbackChecked = false;
@@ -130,7 +160,7 @@ export function createPaymentRouter({ fetchImpl } = {}) {
             return ok(
                 res,
                 buildOrderStatusPayload(order, config, {
-                    source: order.status === "paid" ? "sepay_fallback" : "pending",
+                    source: PAID_ORDER_STATUSES.has(order.status) ? "sepay_fallback" : order.status,
                     fallbackChecked,
                     fallbackError,
                 }),
@@ -139,6 +169,29 @@ export function createPaymentRouter({ fetchImpl } = {}) {
             return next(err);
         }
     });
+
+    // PATCH & PUT /api/orders/:code/status -> Cập nhật trạng thái đơn hàng thủ công từ trang quản lý
+    async function handleUpdateOrderStatus(req, res, next) {
+        try {
+            const result = await updateOrderStatus(req.params.code, req.body?.status, {
+                note: req.body?.note,
+            });
+            if (!result.ok) {
+                return fail(res, result.statusCode, result.error);
+            }
+
+            const config = getSepayConfig();
+            return ok(res, {
+                ...buildOrderStatusPayload(result.order, config),
+                allowedStatuses: ORDER_STATUSES,
+            });
+        } catch (err) {
+            return next(err);
+        }
+    }
+
+    router.patch("/orders/:code/status", requireAuth, handleUpdateOrderStatus);
+    router.put("/orders/:code/status", requireAuth, handleUpdateOrderStatus);
 
     // POST /api/payment/sepay-webhook -> Nhận webhook từ SePay khi có giao dịch chuyển khoản vào
     router.post("/payment/sepay-webhook", async (req, res, next) => {

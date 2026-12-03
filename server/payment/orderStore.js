@@ -2,6 +2,9 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { db } from "../db.js";
 import { getSepayConfig } from "./sepay.js";
 
+export const ORDER_STATUSES = ["pending", "paid", "processing", "shipping", "completed", "cancelled"];
+export const PAID_ORDER_STATUSES = new Set(["paid", "processing", "shipping", "completed"]);
+
 const getOrders = () => db.data.orders || [];
 const getProducts = () => db.data.products || [];
 
@@ -108,6 +111,68 @@ export function findOrderByCode(code) {
     const normalized = String(code || "").trim().toUpperCase();
     if (!normalized) return null;
     return getOrders().find((o) => String(o.code || "").toUpperCase() === normalized) || null;
+}
+
+export function listOrders({ status = "", search = "", userId = "" } = {}) {
+    const normalizedStatus = String(status || "").trim().toLowerCase();
+    const keyword = String(search || "").trim().toLowerCase();
+    const normalizedUserId = String(userId || "").trim();
+
+    return [...getOrders()]
+        .filter((order) => {
+            if (normalizedUserId && String(order.userId || "") !== normalizedUserId) {
+                return false;
+            }
+            if (normalizedStatus && String(order.status || "").toLowerCase() !== normalizedStatus) {
+                return false;
+            }
+            if (keyword) {
+                const haystack = [order.code, order.customerName, order.customerEmail]
+                    .map((v) => String(v || "").toLowerCase())
+                    .join(" ");
+                if (!haystack.includes(keyword)) return false;
+            }
+            return true;
+        })
+        .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+}
+
+export async function updateOrderStatus(codeOrId, nextStatus, { note } = {}) {
+    const normalizedStatus = String(nextStatus || "").trim().toLowerCase();
+    if (!ORDER_STATUSES.includes(normalizedStatus)) {
+        return { ok: false, statusCode: 400, error: "Trạng thái đơn hàng không hợp lệ", order: null };
+    }
+
+    const target = String(codeOrId || "").trim();
+    const targetUpper = target.toUpperCase();
+    const orders = getOrders();
+    let updatedOrder = null;
+
+    const nextOrders = orders.map((order) => {
+        const matchCode = String(order.code || "").toUpperCase() === targetUpper;
+        const matchId = String(order.id || "") === target;
+        if (!matchCode && !matchId) return order;
+
+        const now = new Date().toISOString();
+        const shouldMarkPaid = PAID_ORDER_STATUSES.has(normalizedStatus);
+        updatedOrder = {
+            ...order,
+            status: normalizedStatus,
+            paidAt: shouldMarkPaid ? order.paidAt || now : order.paidAt,
+            paidAmount: shouldMarkPaid ? order.paidAmount || order.totalAmount : order.paidAmount,
+            statusNote: typeof note === "string" ? note.trim() : order.statusNote || "",
+            updatedAt: now,
+        };
+        return updatedOrder;
+    });
+
+    if (!updatedOrder) {
+        return { ok: false, statusCode: 404, error: "Không tìm thấy đơn hàng", order: null };
+    }
+
+    db.data = { ...db.data, orders: nextOrders };
+    await db.write();
+    return { ok: true, statusCode: 200, error: null, order: updatedOrder };
 }
 
 export async function markOrderAsPaid(

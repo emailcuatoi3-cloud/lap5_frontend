@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import apiService from "../api/api.js";
 import { useCartStore, formatCurrency } from "../stores/cart.js";
+import { useOrderStore } from "../stores/order.js";
 import { useAuth } from "../composables/useAuth.js";
 
 const FALLBACK_SAMPLE_PRODUCTS = [
@@ -32,6 +33,7 @@ const FALLBACK_SAMPLE_PRODUCTS = [
 
 const router = useRouter();
 const cartStore = useCartStore();
+const orderStore = useOrderStore();
 const { items, totalItems, totalPrice } = storeToRefs(cartStore);
 const { addToCart, updateQuantity, removeFromCart, clearCart } = cartStore;
 const { isAuthenticated } = useAuth();
@@ -78,22 +80,17 @@ const handleCheckout = async () => {
   checkoutError.value = "";
   isSubmitting.value = true;
   try {
-    const response = await apiService.post("/api/orders", {
-      items: items.value.map((item) => ({
+    const createdOrder = await orderStore.createOrder(
+      items.value.map((item) => ({
         id: item.id,
         ten: item.ten,
         gia: item.gia,
         hinh_anh: item.hinh_anh,
         quantity: item.quantity,
       })),
-    });
+    );
 
-    const createdCode = response.data?.data?.code;
-    if (!createdCode) {
-      throw new Error("Không nhận được mã đơn hàng từ server");
-    }
-
-    await router.push(`/payment/${createdCode}`);
+    await router.push(`/payment/${createdOrder.code}`);
   } catch (err) {
     if (err?.response?.status === 401) {
       await router.push({ path: "/login", query: { redirect: "/cart" } });

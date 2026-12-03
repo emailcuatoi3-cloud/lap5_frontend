@@ -293,6 +293,23 @@
       "updatedAt": "2026-12-01T08:36:31.561Z"
     }
   ],
+  "carts": [
+    {
+      "userId": "1da326a5-cae9-46d3-8457-8770ab295a1a",
+      "items": [
+        {
+          "id": "yVQBNGD_kmM",
+          "ten": "iphone",
+          "danh_muc": "",
+          "gia": 25000000,
+          "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
+          "ton_kho": 100,
+          "quantity": 5
+        }
+      ],
+      "updatedAt": "2026-12-03T04:09:18.503Z"
+    }
+  ],
   "products": [
     {
       "id": "SP001",

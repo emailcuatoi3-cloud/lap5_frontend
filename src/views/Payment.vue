@@ -1,13 +1,14 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute } from "vue-router";
-import apiService from "../api/api.js";
 import { formatCurrency, useCartStore } from "../stores/cart.js";
+import { useOrderStore } from "../stores/order.js";
 
 const POLL_INTERVAL_MS = 2500;
 
 const route = useRoute();
 const cartStore = useCartStore();
+const orderStore = useOrderStore();
 
 const order = ref(null);
 const loading = ref(true);
@@ -55,8 +56,7 @@ async function fetchOrderStatus({ manual = false } = {}) {
   isChecking.value = true;
   if (manual) manualCheckNote.value = "";
   try {
-    const response = await apiService.get(`/api/orders/${encodeURIComponent(orderCode.value)}/status`);
-    const data = response.data?.data;
+    const data = await orderStore.fetchOrderStatus(orderCode.value);
     if (data) {
       order.value = data;
       errorMessage.value = "";
@@ -206,6 +206,9 @@ onUnmounted(() => {
 
             <div class="d-flex flex-wrap justify-content-center gap-2">
               <router-link to="/" class="btn btn-primary px-4">Tiếp tục mua sắm</router-link>
+              <router-link to="/orders" class="btn btn-outline-primary px-4">
+                Quản lý đơn hàng
+              </router-link>
               <router-link to="/collection" class="btn btn-outline-secondary px-4">
                 Xem bộ sưu tập
               </router-link>

@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuth } from "../composables/useAuth.js";
 import { useSocialAuth } from "../composables/useSocialAuth.js";
+import { useCartStore } from "../stores/cart.js";
 import apiService from "@/api/api.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -12,6 +13,7 @@ const router = useRouter();
 const route = useRoute();
 const { setSession } = useAuth();
 const { loginWithGoogle, loginWithFacebook } = useSocialAuth();
+const cartStore = useCartStore();
 
 const email = ref("");
 const password = ref("");
@@ -47,6 +49,7 @@ const handleSocialLogin = async (provider) => {
         : await loginWithFacebook();
 
     setSession(result.token, result.user);
+    await cartStore.loadCartFromServer();
     await router.push(getRedirectPath());
   } catch (error) {
     errorMessage.value =
@@ -78,6 +81,7 @@ const login = async () => {
       alert("Đăng nhập thành công");
       console.log(token);
       setSession(token, user);
+      await cartStore.loadCartFromServer();
 
       await router.push(getRedirectPath());
     } else {

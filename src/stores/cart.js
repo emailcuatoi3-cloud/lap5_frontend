@@ -1,5 +1,6 @@
 import { ref, computed } from "vue";
 import { defineStore } from "pinia";
+import apiService from "../api/api.js";
 
 const CART_STORAGE_KEY = "cart_items";
 
@@ -24,10 +25,17 @@ const DEFAULT_CART_ITEMS = [
   },
 ];
 
+function hasAuthToken() {
+  return Boolean(localStorage.getItem("token"));
+}
+
 function readStoredCart() {
   try {
     const raw = localStorage.getItem(CART_STORAGE_KEY);
     if (raw === null) {
+      if (hasAuthToken()) {
+        return [];
+      }
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(DEFAULT_CART_ITEMS));
       return [...DEFAULT_CART_ITEMS];
     }
@@ -47,6 +55,7 @@ export function formatCurrency(amount) {
 
 export const useCartStore = defineStore("cart", () => {
   const items = ref(readStoredCart());
+  const isSyncing = ref(false);
 
   const totalItems = computed(() =>
     items.value.reduce((sum, item) => sum + item.quantity, 0)
@@ -56,8 +65,48 @@ export const useCartStore = defineStore("cart", () => {
     items.value.reduce((sum, item) => sum + item.gia * item.quantity, 0)
   );
 
-  function saveCart() {
+  function saveLocalCart() {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items.value));
+  }
+
+  async function syncCartToServer() {
+    if (!hasAuthToken()) return;
+    isSyncing.value = true;
+    try {
+      const response = await apiService.put("/api/cart", { items: items.value });
+      const serverItems = response.data?.data?.items;
+      if (Array.isArray(serverItems)) {
+        items.value = serverItems;
+        saveLocalCart();
+      }
+    } catch {
+      // Giữ cache localStorage nếu tạm thời mất kết nối server
+    } finally {
+      isSyncing.value = false;
+    }
+  }
+
+  async function loadCartFromServer() {
+    if (!hasAuthToken()) return items.value;
+    isSyncing.value = true;
+    try {
+      const response = await apiService.get("/api/cart");
+      const serverItems = response.data?.data?.items;
+      if (Array.isArray(serverItems)) {
+        items.value = serverItems;
+        saveLocalCart();
+      }
+      return items.value;
+    } catch {
+      return items.value;
+    } finally {
+      isSyncing.value = false;
+    }
+  }
+
+  function saveCart() {
+    saveLocalCart();
+    void syncCartToServer();
   }
 
   function addToCart(product, quantity = 1) {
@@ -122,14 +171,22 @@ export const useCartStore = defineStore("cart", () => {
     saveCart();
   }
 
+  function resetLocalCart() {
+    items.value = [];
+    saveLocalCart();
+  }
+
   return {
     items,
+    isSyncing,
     totalItems,
     totalPrice,
     addToCart,
     updateQuantity,
     removeFromCart,
     clearCart,
+    resetLocalCart,
+    loadCartFromServer,
+    syncCartToServer,
   };
 });
-

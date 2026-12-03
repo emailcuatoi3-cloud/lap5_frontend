@@ -1,5 +1,6 @@
 import { ref, computed } from "vue";
 import apiService from "../api/api.js";
+import { useCartStore } from "../stores/cart.js";
 
 const TOKEN_KEY = "token";
 const USER_KEY = "user";
@@ -43,6 +44,7 @@ export function useAuth() {
       throw new Error("Phản hồi đăng nhập không hợp lệ");
     }
     setSession(payload.token, payload.user);
+    await useCartStore().loadCartFromServer();
     return payload;
   }
 
@@ -57,6 +59,7 @@ export function useAuth() {
       throw new Error("Phản hồi đăng ký không hợp lệ");
     }
     setSession(payload.token, payload.user);
+    await useCartStore().loadCartFromServer();
     return payload;
   }
 
@@ -91,6 +94,7 @@ export function useAuth() {
       const currentUser = response.data?.data?.user || null;
       if (currentUser) {
         setSession(token.value, currentUser);
+        await useCartStore().loadCartFromServer();
       }
       return currentUser;
     } catch (error) {
@@ -103,6 +107,11 @@ export function useAuth() {
 
   function logout() {
     setSession("", null);
+    try {
+      useCartStore().resetLocalCart();
+    } catch {
+      // Bỏ qua nếu gọi ngoài ngữ cảnh Pinia
+    }
   }
 
   return {

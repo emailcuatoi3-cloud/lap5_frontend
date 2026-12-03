@@ -273,6 +273,53 @@ test("GET /api/orders/:code/status: fallback gọi SePay transactions/list với
     assert.equal(db.data.orders[0].status, "paid");
 });
 
+test("GET /api/orders & PATCH /api/orders/:code/status: liệt kê và cập nhật trạng thái đơn hàng", async () => {
+    const unauthList = await fetch(`${baseUrl}/api/orders`);
+    assert.equal(unauthList.status, 401);
+
+    const { json: created } = await createSampleOrder(2); // 100,000 VND
+    const code = created.data.code;
+
+    const listRes = await fetch(`${baseUrl}/api/orders`, {
+        headers: { Authorization: `Bearer ${userToken}` },
+    });
+    const listJson = await listRes.json();
+    assert.equal(listRes.status, 200);
+    assert.equal(listJson.data.length, 1);
+    assert.equal(listJson.data[0].code, code);
+
+    const invalidPatch = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${userToken}`,
+        },
+        body: JSON.stringify({ status: "invalid_status" }),
+    });
+    assert.equal(invalidPatch.status, 400);
+
+    const patchShipping = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${userToken}`,
+        },
+        body: JSON.stringify({ status: "shipping", note: "Đang giao nhanh" }),
+    });
+    const shippingJson = await patchShipping.json();
+    assert.equal(patchShipping.status, 200);
+    assert.equal(shippingJson.data.status, "shipping");
+    assert.equal(shippingJson.data.confirmed, true);
+    assert.equal(shippingJson.data.statusNote, "Đang giao nhanh");
+    assert.equal(db.data.orders[0].status, "shipping");
+
+    const statusCheck = await fetch(`${baseUrl}/api/orders/${code}/status`);
+    const statusCheckJson = await statusCheck.json();
+    assert.equal(statusCheck.status, 200);
+    assert.equal(statusCheckJson.data.confirmed, true);
+    assert.equal(statusCheckJson.data.source, "database");
+});
+
 test("resourceRouter: không public collection orders", async () => {
     const res = await fetch(`${baseUrl}/orders`);
     assert.equal(res.status, 404);
