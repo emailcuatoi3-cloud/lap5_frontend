@@ -2,17 +2,17 @@
   import { useRoute } from 'vue-router';
   import { ref, onMounted } from 'vue';
   import apiService from '../api/api.js';
-  import { useCartStore, formatCurrency } from '../stores/cart.js';
+  import { useCart, formatCurrency } from '../composables/useCart.js';
 
   const route = useRoute();
   const productId = route.params.id;
-  const cartStore = useCartStore();
+  const { addToCart } = useCart();
   const quantity = ref(1);
   const cartFeedback = ref(null);
 
   const handleAddToCart = () => {
     if (!productDetails.value) return;
-    cartFeedback.value = cartStore.addToCart(productDetails.value, quantity.value);
+    cartFeedback.value = addToCart(productDetails.value, quantity.value);
   };
   // lay chi tiet san pham tu productId
   // show len giao dien

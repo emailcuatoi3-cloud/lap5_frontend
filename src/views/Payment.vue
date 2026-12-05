@@ -1,19 +1,25 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { formatCurrency, useCartStore } from "../stores/cart.js";
-import { useOrderStore } from "../stores/order.js";
+import { formatCurrency, useCart } from "../composables/useCart.js";
+import { useOrders } from "../composables/useOrders.js";
 
-const POLL_INTERVAL_MS = 2500;
+const POLL_INTERVAL_MS = 1000;
 
 const route = useRoute();
-const cartStore = useCartStore();
-const orderStore = useOrderStore();
+const { clearCart } = useCart();
+const {
+  currentOrder,
+  fetchOrderStatus: fetchOrderStatusApi,
+  subscribeOrderEvents,
+  unsubscribeOrderEvents,
+} = useOrders();
 
 const order = ref(null);
 const loading = ref(true);
 const errorMessage = ref("");
 const isChecking = ref(false);
+const isManualChecking = ref(false);
 const copiedField = ref("");
 const manualCheckNote = ref("");
 
@@ -54,16 +60,19 @@ async function fetchOrderStatus({ manual = false } = {}) {
   if (isChecking.value && !manual) return;
 
   isChecking.value = true;
-  if (manual) manualCheckNote.value = "";
+  if (manual) {
+    isManualChecking.value = true;
+    manualCheckNote.value = "";
+  }
   try {
-    const data = await orderStore.fetchOrderStatus(orderCode.value);
+    const data = await fetchOrderStatusApi(orderCode.value);
     if (data) {
       order.value = data;
       errorMessage.value = "";
 
       if (data.confirmed || data.status === "paid") {
         stopPolling();
-        cartStore.clearCart();
+        clearCart();
       } else if (manual) {
         manualCheckNote.value = data.fallbackError
           ? `Không thể truy vấn SePay API trực tiếp (${data.fallbackError}). Nếu đang chạy localhost, cần bật Webhook qua tunnel (ngrok/cloudflared).`
@@ -79,6 +88,7 @@ async function fetchOrderStatus({ manual = false } = {}) {
   } finally {
     loading.value = false;
     isChecking.value = false;
+    if (manual) isManualChecking.value = false;
   }
 }
 
@@ -107,7 +117,17 @@ async function copyText(field, value) {
   }
 }
 
+watch(currentOrder, (nextOrder) => {
+  if (!nextOrder || String(nextOrder.code || "").toUpperCase() !== orderCode.value) return;
+  order.value = nextOrder;
+  if (nextOrder.confirmed || nextOrder.status === "paid") {
+    stopPolling();
+    clearCart();
+  }
+});
+
 onMounted(async () => {
+  subscribeOrderEvents();
   await fetchOrderStatus({ manual: true });
   if (!isPaid.value && !errorMessage.value) {
     startPolling();
@@ -116,6 +136,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   stopPolling();
+  unsubscribeOrderEvents();
   if (copyTimer) clearTimeout(copyTimer);
 });
 </script>
@@ -243,10 +264,10 @@ onUnmounted(() => {
             <button
               type="button"
               class="btn btn-outline-primary btn-sm w-100"
-              :disabled="isChecking"
+              :disabled="isManualChecking"
               @click="fetchOrderStatus({ manual: true })"
             >
-              {{ isChecking ? "Đang kiểm tra..." : "Tôi đã chuyển khoản, kiểm tra ngay" }}
+              {{ isManualChecking ? "Đang kiểm tra..." : "Tôi đã chuyển khoản, kiểm tra ngay" }}
             </button>
 
             <p v-if="manualCheckNote" class="text-warning-emphasis small mt-2 mb-0 text-start">

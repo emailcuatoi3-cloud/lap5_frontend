@@ -11,7 +11,7 @@
     {
       "id": "56663a20-228f-4c8a-896b-dc683fb9fe2b",
       "email": "emailcuatoi3@gmail.com",
-      "name": "123456",
+      "name": "Congthanh",
       "passwordHash": "$2b$10$kxX.VR7Mu4xqG7/HNqcco.STHTBH7pcegubC5.AKgDwVISHyWQfXO",
       "role": "user",
       "createdAt": "2026-11-19T09:11:24.879Z"
@@ -32,6 +32,30 @@
       "passwordHash": "$2b$10$sONLYt95QD1MfVlLjjmG0OszSMDq485xX/gfD59V1plxLKK0pgnXi",
       "role": "user",
       "createdAt": "2026-11-28T08:46:31.175Z"
+    },
+    {
+      "id": "6fa6f8eb-e395-45ef-9933-f72c0c549f32",
+      "email": "emailcuatoi@gmail.com",
+      "name": "Công",
+      "passwordHash": "$2b$10$Cj4I/PwmfhH63tJJlpWAWewAOH1y3d0Mlb5voFCVMuW1Xvf.X1Sl.",
+      "role": "user",
+      "createdAt": "2026-12-05T07:59:47.405Z"
+    },
+    {
+      "id": "dcfcad0a-a0ad-4304-a281-3248894a5344",
+      "email": "admin@example.com",
+      "name": "Admin",
+      "role": "admin",
+      "passwordHash": "$2b$10$3iMcSqHtGOtviOZfQ5Rd4uJ52ZnCVl9vzP5m9O.AEe8UUySRKj1xK",
+      "createdAt": "2026-12-05T08:01:23.615Z"
+    },
+    {
+      "id": "ca8f8b2c-ed0b-41a0-8fc3-bd3a6463fc91",
+      "email": "user@example.com",
+      "name": "Nguyễn Văn A",
+      "role": "user",
+      "passwordHash": "$2b$10$QLf6jKFZW.b.IkVUfwM6o.ewciDDAPSPrrLtahywuKSj/kkguWSny",
+      "createdAt": "2026-12-05T08:01:23.617Z"
     }
   ],
   "passwordResetOtps": [
@@ -291,6 +315,65 @@
       "paidAt": "2026-12-01T08:36:31.561Z",
       "createdAt": "2026-12-01T08:36:10.642Z",
       "updatedAt": "2026-12-01T08:36:31.561Z"
+    },
+    {
+      "id": "0fc4a8f3-5b66-4a08-a8f2-8ea26b806185",
+      "code": "ORD261205E955C0",
+      "userId": "56663a20-228f-4c8a-896b-dc683fb9fe2b",
+      "customerName": "Congthanh",
+      "customerEmail": "emailcuatoi3@gmail.com",
+      "items": [
+        {
+          "id": "2nMG5H5-CNg",
+          "ten": "iphone",
+          "gia": 2000,
+          "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
+          "quantity": 1,
+          "subtotal": 2000
+        }
+      ],
+      "totalAmount": 2000,
+      "status": "paid",
+      "paymentMethod": "sepay_vietqr",
+      "paidAmount": 2000,
+      "transactionId": "105078041",
+      "referenceCode": "FT26339908566454",
+      "gateway": "MBBank",
+      "transferContent": "MBVCB.17375191529.750857.ORD261205E955C0.CT tu 0561000631960 DANG CONG THANH toi 0948580148 DANG CONG THANH tai MB- Ma GD ACSP/ yi750857",
+      "paidAt": "2026-12-05T07:58:31.911Z",
+      "createdAt": "2026-12-05T07:58:02.837Z",
+      "updatedAt": "2026-12-05T07:58:31.911Z"
+    },
+    {
+      "id": "28126e3f-41ac-42f0-b5c7-858b53186a87",
+      "code": "ORD2612055ABF8C",
+      "userId": "56663a20-228f-4c8a-896b-dc683fb9fe2b",
+      "customerName": "Congthanh",
+      "customerEmail": "emailcuatoi3@gmail.com",
+      "items": [
+        {
+          "id": "2nMG5H5-CNg",
+          "ten": "iphone",
+          "gia": 2000,
+          "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
+          "quantity": 1,
+          "subtotal": 2000
+        }
+      ],
+      "subtotalAmount": 2000,
+      "promoCode": null,
+      "discountAmount": 0,
+      "totalAmount": 2000,
+      "status": "paid",
+      "paymentMethod": "sepay_vietqr",
+      "paidAmount": 2000,
+      "transactionId": "105079710",
+      "referenceCode": "FT26339608025070",
+      "gateway": "MBBank",
+      "transferContent": "MBVCB.17375296189.817558.ORD2612055ABF8C.CT tu 0561000631960 DANG CONG THANH toi 0948580148 DANG CONG THANH tai MB- Ma GD ACSP/ gg817558",
+      "paidAt": "2026-12-05T08:05:33.847Z",
+      "createdAt": "2026-12-05T08:03:33.021Z",
+      "updatedAt": "2026-12-05T08:05:33.847Z"
     }
   ],
   "carts": [
@@ -308,8 +391,14 @@
         }
       ],
       "updatedAt": "2026-12-03T04:09:18.503Z"
+    },
+    {
+      "userId": "56663a20-228f-4c8a-896b-dc683fb9fe2b",
+      "items": [],
+      "updatedAt": "2026-12-05T08:08:03.192Z"
     }
   ],
+  "promotions": [],
   "products": [
     {
       "id": "SP001",

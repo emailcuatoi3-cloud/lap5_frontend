@@ -1,50 +1,5 @@
 import { ref, computed } from "vue";
-import { defineStore } from "pinia";
-import apiService from "../api/api.js";
-
-const CART_STORAGE_KEY = "cart_items";
-
-const DEFAULT_CART_ITEMS = [
-  {
-    id: 1,
-    ten: "Áo Thun Cotton Basic",
-    danh_muc: "Thời trang",
-    gia: 199000,
-    ton_kho: 15,
-    hinh_anh: "https://placehold.co/120x120?text=Ao+Thun",
-    quantity: 1,
-  },
-  {
-    id: 2,
-    ten: "Quần Jeans Slim Fit",
-    danh_muc: "Thời trang",
-    gia: 450000,
-    ton_kho: 10,
-    hinh_anh: "https://placehold.co/120x120?text=Quan+Jeans",
-    quantity: 2,
-  },
-];
-
-function hasAuthToken() {
-  return Boolean(localStorage.getItem("token"));
-}
-
-function readStoredCart() {
-  try {
-    const raw = localStorage.getItem(CART_STORAGE_KEY);
-    if (raw === null) {
-      if (hasAuthToken()) {
-        return [];
-      }
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(DEFAULT_CART_ITEMS));
-      return [...DEFAULT_CART_ITEMS];
-    }
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
+import apiService, { hasApiSession } from "../api/api.js";
 
 export function formatCurrency(amount) {
   return Number(amount || 0).toLocaleString("vi-VN", {
@@ -53,10 +8,10 @@ export function formatCurrency(amount) {
   });
 }
 
-export const useCartStore = defineStore("cart", () => {
-  const items = ref(readStoredCart());
-  const isSyncing = ref(false);
+const items = ref([]);
+const isSyncing = ref(false);
 
+export function useCart() {
   const totalItems = computed(() =>
     items.value.reduce((sum, item) => sum + item.quantity, 0)
   );
@@ -65,36 +20,28 @@ export const useCartStore = defineStore("cart", () => {
     items.value.reduce((sum, item) => sum + item.gia * item.quantity, 0)
   );
 
-  function saveLocalCart() {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items.value));
-  }
-
   async function syncCartToServer() {
-    if (!hasAuthToken()) return;
+    if (!hasApiSession()) return;
     isSyncing.value = true;
     try {
       const response = await apiService.put("/api/cart", { items: items.value });
       const serverItems = response.data?.data?.items;
       if (Array.isArray(serverItems)) {
         items.value = serverItems;
-        saveLocalCart();
       }
-    } catch {
-      // Giữ cache localStorage nếu tạm thời mất kết nối server
     } finally {
       isSyncing.value = false;
     }
   }
 
   async function loadCartFromServer() {
-    if (!hasAuthToken()) return items.value;
+    if (!hasApiSession()) return items.value;
     isSyncing.value = true;
     try {
       const response = await apiService.get("/api/cart");
       const serverItems = response.data?.data?.items;
       if (Array.isArray(serverItems)) {
         items.value = serverItems;
-        saveLocalCart();
       }
       return items.value;
     } catch {
@@ -104,9 +51,8 @@ export const useCartStore = defineStore("cart", () => {
     }
   }
 
-  function saveCart() {
-    saveLocalCart();
-    void syncCartToServer();
+  function setCartItems(nextItems) {
+    items.value = Array.isArray(nextItems) ? nextItems : [];
   }
 
   function addToCart(product, quantity = 1) {
@@ -143,7 +89,7 @@ export const useCartStore = defineStore("cart", () => {
       });
     }
 
-    saveCart();
+    void syncCartToServer().catch(() => {});
     return { ok: true, message: `Đã thêm "${product.ten}" vào giỏ hàng` };
   }
 
@@ -158,22 +104,21 @@ export const useCartStore = defineStore("cart", () => {
       const maxStock = Number(items.value[index].ton_kho ?? nextQty);
       items.value[index].quantity = Math.min(maxStock, nextQty);
     }
-    saveCart();
+    void syncCartToServer().catch(() => {});
   }
 
   function removeFromCart(productId) {
     items.value = items.value.filter((item) => item.id !== productId);
-    saveCart();
+    void syncCartToServer().catch(() => {});
   }
 
   function clearCart() {
     items.value = [];
-    saveCart();
+    void syncCartToServer().catch(() => {});
   }
 
-  function resetLocalCart() {
+  function resetLocalState() {
     items.value = [];
-    saveLocalCart();
   }
 
   return {
@@ -181,12 +126,14 @@ export const useCartStore = defineStore("cart", () => {
     isSyncing,
     totalItems,
     totalPrice,
+    setCartItems,
     addToCart,
     updateQuantity,
     removeFromCart,
     clearCart,
-    resetLocalCart,
     loadCartFromServer,
     syncCartToServer,
+    resetLocalState,
   };
-});
+}
+

@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { db } from "../db.js";
 import { getSepayConfig } from "./sepay.js";
+import { incrementPromotionUsage, validatePromotionForOrder } from "../promotions/promoStore.js";
 
 export const ORDER_STATUSES = ["pending", "paid", "processing", "shipping", "completed", "cancelled"];
 export const PAID_ORDER_STATUSES = new Set(["paid", "processing", "shipping", "completed"]);
@@ -75,10 +76,32 @@ export function normalizeOrderItems(rawItems) {
     return { valid: true, items: normalizedItems, totalAmount };
 }
 
-export async function createOrder({ userId = null, customerName = "", customerEmail = "", items: rawItems }) {
+export async function createOrder({
+    userId = null,
+    customerName = "",
+    customerEmail = "",
+    items: rawItems,
+    promoCode = "",
+}) {
     const check = normalizeOrderItems(rawItems);
     if (!check.valid) {
         return { ok: false, error: check.error };
+    }
+
+    const cleanPromoCode = String(promoCode || "").trim().toUpperCase();
+    let subtotalAmount = check.totalAmount;
+    let discountAmount = 0;
+    let totalAmount = check.totalAmount;
+    let appliedPromoCode = null;
+
+    if (cleanPromoCode) {
+        const promoCheck = validatePromotionForOrder(cleanPromoCode, subtotalAmount);
+        if (!promoCheck.ok) {
+            return { ok: false, error: promoCheck.error };
+        }
+        appliedPromoCode = promoCheck.promotion.code;
+        discountAmount = promoCheck.discountAmount;
+        totalAmount = promoCheck.finalAmount;
     }
 
     const now = new Date().toISOString();
@@ -89,7 +112,10 @@ export async function createOrder({ userId = null, customerName = "", customerEm
         customerName: String(customerName || "").trim(),
         customerEmail: String(customerEmail || "").trim(),
         items: check.items,
-        totalAmount: check.totalAmount,
+        subtotalAmount,
+        promoCode: appliedPromoCode,
+        discountAmount,
+        totalAmount,
         status: "pending",
         paymentMethod: "sepay_vietqr",
         paidAmount: 0,
@@ -104,6 +130,11 @@ export async function createOrder({ userId = null, customerName = "", customerEm
 
     db.data = { ...db.data, orders: [...getOrders(), order] };
     await db.write();
+
+    if (appliedPromoCode) {
+        await incrementPromotionUsage(appliedPromoCode);
+    }
+
     return { ok: true, order };
 }
 
@@ -217,4 +248,84 @@ export async function markOrderAsPaid(
     }
 
     return { found: true, alreadyPaid, order: updatedOrder };
+}
+
+export async function cancelOrderByUser(codeOrId, userId, { isAdmin = false, reason = "" } = {}) {
+    const target = String(codeOrId || "").trim();
+    const targetUpper = target.toUpperCase();
+    const existing = getOrders().find(
+        (o) => String(o.code || "").toUpperCase() === targetUpper || String(o.id || "") === target,
+    );
+
+    if (!existing) {
+        return { ok: false, statusCode: 404, error: "Không tìm thấy đơn hàng", order: null };
+    }
+
+    if (!isAdmin && String(existing.userId || "") !== String(userId || "")) {
+        return { ok: false, statusCode: 403, error: "Bạn không có quyền hủy đơn hàng này", order: null };
+    }
+
+    if (existing.status !== "pending") {
+        return {
+            ok: false,
+            statusCode: 400,
+            error: "Chỉ có thể hủy đơn hàng đang ở trạng thái Chờ thanh toán",
+            order: null,
+        };
+    }
+
+    const now = new Date().toISOString();
+    const cleanReason = String(reason || "").trim();
+    const nextOrders = getOrders().map((o) => {
+        if (o.id !== existing.id) return o;
+        return {
+            ...o,
+            status: "cancelled",
+            cancelReason: cleanReason || "Người dùng hủy đơn",
+            cancelledAt: now,
+            updatedAt: now,
+        };
+    });
+
+    db.data = { ...db.data, orders: nextOrders };
+    await db.write();
+    const updatedOrder = nextOrders.find((o) => o.id === existing.id);
+    return { ok: true, statusCode: 200, error: null, order: updatedOrder };
+}
+
+export function prepareBuyAgainItems(order) {
+    const productsById = new Map(getProducts().map((p) => [String(p.id), p]));
+    const readyItems = [];
+    const warnings = [];
+
+    for (const item of order?.items || []) {
+        const dbProduct = productsById.get(String(item.id));
+        if (dbProduct) {
+            const stock = Number(dbProduct.ton_kho ?? 0);
+            if (stock <= 0) {
+                warnings.push(`Sản phẩm "${dbProduct.ten}" hiện đã hết hàng`);
+                continue;
+            }
+            const qty = Math.min(stock, Math.max(1, Number(item.quantity) || 1));
+            readyItems.push({
+                id: dbProduct.id,
+                ten: dbProduct.ten,
+                gia: Number(dbProduct.gia || 0),
+                hinh_anh: dbProduct.hinh_anh || "",
+                ton_kho: stock,
+                quantity: qty,
+            });
+        } else {
+            readyItems.push({
+                id: item.id,
+                ten: item.ten,
+                gia: Number(item.gia || 0),
+                hinh_anh: item.hinh_anh || "",
+                ton_kho: 99,
+                quantity: Math.max(1, Number(item.quantity) || 1),
+            });
+        }
+    }
+
+    return { readyItems, warnings };
 }

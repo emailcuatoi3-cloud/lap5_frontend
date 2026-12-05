@@ -1,19 +1,45 @@
-
 import axios from "axios";
 
+export const API_BASE_URL =
+    import.meta.env.VITE_API_BASE_URL || "http://localhost:3005";
+
+let currentAuthToken = "";
+let hasSession = false;
+
+export function setApiAuthToken(token) {
+    currentAuthToken = String(token || "");
+    if (currentAuthToken) {
+        hasSession = true;
+    }
+}
+
+export function setApiSessionActive(active) {
+    hasSession = Boolean(active);
+    if (!hasSession) {
+        currentAuthToken = "";
+    }
+}
+
+export function hasApiSession() {
+    return Boolean(currentAuthToken || hasSession);
+}
+
+export function getApiAuthToken() {
+    return currentAuthToken;
+}
+
 const apiService = axios.create({
-    baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:3000", // Use the environment variable or fallback to localhost
-    timeout: 10000, // Set a timeout for requests (in milliseconds)
+    baseURL: API_BASE_URL,
+    timeout: 10000,
+    withCredentials: true,
     headers: {
         "Content-Type": "application/json",
-        // Add any other default headers you need here
     },
 });
 
 apiService.interceptors.request.use((config) => {
-    const token = localStorage.getItem("token");
-    if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
+    if (currentAuthToken) {
+        config.headers.Authorization = `Bearer ${currentAuthToken}`;
     }
     return config;
 });

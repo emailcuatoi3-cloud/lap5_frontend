@@ -4,6 +4,7 @@ import { authRouter } from "./auth/routes.js";
 import { requireAuth, requireRole } from "./auth/middleware.js";
 import { paymentRouter } from "./payment/routes.js";
 import { cartRouter } from "./cart/routes.js";
+import { promotionRouter } from "./promotions/routes.js";
 import { resourceRouter } from "./resources.js";
 
 // 3005 = VITE_API_BASE_URL của frontend (thay cho json-server cũ)
@@ -20,6 +21,7 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
 const app = express();
 app.use(
     cors({
+        credentials: true,
         origin(origin, callback) {
             if (!origin || allowedOrigins.includes(origin) || LOCALHOST_RE.test(origin)) {
                 return callback(null, true);
@@ -33,6 +35,7 @@ app.use(express.json({ limit: "100kb" }));
 app.use("/auth", authRouter);
 app.use("/api", paymentRouter);
 app.use("/api", cartRouter);
+app.use("/api", promotionRouter);
 
 // Ví dụ route cần đăng nhập
 app.get("/api/profile", requireAuth, (req, res) => {

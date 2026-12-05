@@ -1,41 +1,21 @@
 import { ref, computed } from "vue";
-import apiService from "../api/api.js";
-import { useCartStore } from "../stores/cart.js";
+import apiService, { setApiAuthToken, setApiSessionActive } from "../api/api.js";
+import { useCart } from "./useCart.js";
 
-const TOKEN_KEY = "token";
-const USER_KEY = "user";
-
-function readStoredUser() {
-  try {
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-const token = ref(localStorage.getItem(TOKEN_KEY) || "");
-const user = ref(readStoredUser());
+const token = ref("");
+const user = ref(null);
+let initPromise = null;
 
 function setSession(nextToken, nextUser) {
   token.value = nextToken || "";
   user.value = nextUser || null;
-
-  if (token.value) {
-    localStorage.setItem(TOKEN_KEY, token.value);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
-  }
-
-  if (user.value) {
-    localStorage.setItem(USER_KEY, JSON.stringify(user.value));
-  } else {
-    localStorage.removeItem(USER_KEY);
-  }
+  setApiAuthToken(token.value);
+  setApiSessionActive(Boolean(token.value || user.value));
 }
 
 export function useAuth() {
-  const isAuthenticated = computed(() => Boolean(token.value));
+  const isAuthenticated = computed(() => Boolean(token.value || user.value));
+  const isAdmin = computed(() => user.value?.role === "admin");
 
   async function login(email, password) {
     const response = await apiService.post("/auth/login", { email, password });
@@ -44,7 +24,7 @@ export function useAuth() {
       throw new Error("Phản hồi đăng nhập không hợp lệ");
     }
     setSession(payload.token, payload.user);
-    await useCartStore().loadCartFromServer();
+    await useCart().loadCartFromServer();
     return payload;
   }
 
@@ -59,7 +39,7 @@ export function useAuth() {
       throw new Error("Phản hồi đăng ký không hợp lệ");
     }
     setSession(payload.token, payload.user);
-    await useCartStore().loadCartFromServer();
+    await useCart().loadCartFromServer();
     return payload;
   }
 
@@ -88,29 +68,40 @@ export function useAuth() {
   }
 
   async function fetchMe() {
-    if (!token.value) return null;
     try {
       const response = await apiService.get("/auth/me");
       const currentUser = response.data?.data?.user || null;
       if (currentUser) {
         setSession(token.value, currentUser);
-        await useCartStore().loadCartFromServer();
+        await useCart().loadCartFromServer();
       }
       return currentUser;
     } catch (error) {
       if (error.response?.status === 401) {
-        logout();
+        setSession("", null);
+        useCart().resetLocalState();
       }
       return null;
     }
   }
 
-  function logout() {
+  async function ensureAuthChecked() {
+    if (isAuthenticated.value) return user.value;
+    if (!initPromise) {
+      initPromise = fetchMe().finally(() => {
+        initPromise = null;
+      });
+    }
+    return initPromise;
+  }
+
+  async function logout() {
     setSession("", null);
+    useCart().resetLocalState();
     try {
-      useCartStore().resetLocalCart();
+      await apiService.post("/auth/logout");
     } catch {
-      // Bỏ qua nếu gọi ngoài ngữ cảnh Pinia
+      // Bỏ qua lỗi mạng khi đăng xuất
     }
   }
 
@@ -118,6 +109,7 @@ export function useAuth() {
     token,
     user,
     isAuthenticated,
+    isAdmin,
     setSession,
     login,
     register,
@@ -126,5 +118,6 @@ export function useAuth() {
     resetPasswordWithOtp,
     logout,
     fetchMe,
+    ensureAuthChecked,
   };
 }
