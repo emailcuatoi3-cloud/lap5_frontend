@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch } from "vue";
-import { useReviewStore } from "../stores/reviewStore.js";
+import { useReviews } from "../composables/useReviews.js";
 import { useAuth } from "../composables/useAuth.js";
 
 const props = defineProps({
@@ -16,7 +16,7 @@ const props = defineProps({
 
 const emit = defineEmits(["submitted"]);
 
-const reviewStore = useReviewStore();
+const reviewStore = useReviews();
 const { user } = useAuth();
 
 const TAG_OPTIONS = [

@@ -1,7 +1,18 @@
 import { Router } from "express";
-import { requireAuth } from "../auth/middleware.js";
+import { requireAuth, requireRole } from "../auth/middleware.js";
 import { findUserById } from "../auth/userStore.js";
-import { createOrder, findOrderByCode, listOrdersByUser, markOrderAsPaid, updateOrderStatus } from "./orderStore.js";
+import { getCartByUserId, saveCartForUser } from "../cart/cartStore.js";
+import {
+    ORDER_STATUSES,
+    PAID_ORDER_STATUSES,
+    cancelOrderByUser,
+    createOrder,
+    findOrderByCode,
+    listOrders,
+    markOrderAsPaid,
+    prepareBuyAgainItems,
+    updateOrderStatus,
+} from "./orderStore.js";
 import {
     buildSepayQrUrl,
     extractOrderCode,
@@ -16,20 +27,30 @@ const ok = (res, data, status = 200) => res.status(status).json({ success: true,
 const fail = (res, status, error) => res.status(status).json({ success: false, data: null, error });
 
 function buildOrderStatusPayload(order, config, extra = {}) {
+    const isPaid = PAID_ORDER_STATUSES.has(order.status) || Boolean(order.paidAt && order.status !== "cancelled");
     return {
         id: order.id,
         code: order.code,
+        userId: order.userId || null,
         status: order.status,
-        confirmed: order.status === "paid",
+        confirmed: isPaid,
+        subtotalAmount: order.subtotalAmount ?? order.totalAmount,
+        promoCode: order.promoCode || null,
+        discountAmount: order.discountAmount || 0,
         totalAmount: order.totalAmount,
         paidAmount: order.paidAmount,
         paidAt: order.paidAt,
+        cancelledAt: order.cancelledAt || null,
+        cancelReason: order.cancelReason || "",
         transactionId: order.transactionId,
         referenceCode: order.referenceCode,
         gateway: order.gateway,
         customerName: order.customerName,
+        customerEmail: order.customerEmail,
+        statusNote: order.statusNote || "",
         items: order.items,
         createdAt: order.createdAt,
+        updatedAt: order.updatedAt,
         qrUrl: buildSepayQrUrl({ amount: order.totalAmount, orderCode: order.code, config }),
         bankInfo: getPublicBankInfo(config),
         ...extra,
@@ -39,21 +60,87 @@ function buildOrderStatusPayload(order, config, extra = {}) {
 export function createPaymentRouter({ fetchImpl } = {}) {
     const router = Router();
     const inFlightFallbackChecks = new Map();
+    const sseClients = new Set();
 
-    // GET /api/orders -> Lấy danh sách đơn hàng của người dùng hiện tại
-    router.get("/orders", requireAuth, async (req, res, next) => {
-        try {
-            const config = getSepayConfig();
-            const orders = listOrdersByUser(req.user.sub).map((order) =>
-                buildOrderStatusPayload(order, config, { source: "database" })
-            );
-            return ok(res, orders);
-        } catch (err) {
-            return next(err);
+    function broadcastOrderUpdate(order, config = getSepayConfig()) {
+        if (!order) return;
+        const payload = buildOrderStatusPayload(order, config);
+        const frame = `event: order_updated\ndata: ${JSON.stringify(payload)}\n\n`;
+        for (const client of sseClients) {
+            const canSee =
+                client.isAdmin ||
+                (order.userId && String(client.userId) === String(order.userId));
+            if (!canSee) continue;
+            try {
+                client.res.write(frame);
+            } catch {
+                sseClients.delete(client);
+            }
         }
+    }
+
+    // GET /api/orders/events -> SSE real-time cập nhật trạng thái đơn hàng
+    router.get("/orders/events", requireAuth, (req, res) => {
+        res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+        res.setHeader("Cache-Control", "no-cache, no-transform");
+        res.setHeader("Connection", "keep-alive");
+        res.flushHeaders?.();
+
+        const client = {
+            res,
+            userId: req.user.sub,
+            isAdmin: req.user.role === "admin",
+        };
+        sseClients.add(client);
+        res.write(`event: connected\ndata: ${JSON.stringify({ ok: true })}\n\n`);
+
+        const heartbeat = setInterval(() => {
+            try {
+                res.write(": ping\n\n");
+            } catch {
+                clearInterval(heartbeat);
+                sseClients.delete(client);
+            }
+        }, 25000);
+        heartbeat.unref?.();
+
+        req.on("close", () => {
+            clearInterval(heartbeat);
+            sseClients.delete(client);
+        });
     });
 
-    // POST /api/orders -> Tạo đơn hàng mới từ giỏ hàng để lấy mã đơn ORD... và VietQR động
+    // GET /api/orders -> Admin xem tất cả (hoặc ?scope=mine), User chỉ xem đơn của chính mình
+    router.get("/orders", requireAuth, (req, res) => {
+        const config = getSepayConfig();
+        const isAdmin = req.user.role === "admin";
+        const scopedUserId = !isAdmin || req.query?.scope === "mine" ? req.user.sub : "";
+        const orders = listOrders({
+            status: req.query?.status,
+            search: req.query?.q,
+            userId: scopedUserId,
+        });
+        return ok(
+            res,
+            orders.map((order) => buildOrderStatusPayload(order, config)),
+        );
+    });
+
+    // GET /api/orders/:code -> Chi tiết 1 đơn hàng (Admin hoặc chính chủ đơn hàng)
+    router.get("/orders/:code", requireAuth, (req, res) => {
+        const config = getSepayConfig();
+        const order = findOrderByCode(req.params.code);
+        if (!order) {
+            return fail(res, 404, "Không tìm thấy đơn hàng");
+        }
+        const isAdmin = req.user.role === "admin";
+        if (!isAdmin && String(order.userId || "") !== String(req.user.sub || "")) {
+            return fail(res, 403, "Bạn không có quyền xem đơn hàng này");
+        }
+        return ok(res, buildOrderStatusPayload(order, config));
+    });
+
+    // POST /api/orders -> Tạo đơn hàng mới từ giỏ hàng (hỗ trợ promoCode)
     router.post("/orders", requireAuth, async (req, res, next) => {
         try {
             const user = await findUserById(req.user.sub);
@@ -62,6 +149,7 @@ export function createPaymentRouter({ fetchImpl } = {}) {
                 customerName: user?.name || req.user.email || "",
                 customerEmail: user?.email || req.user.email || "",
                 items: req.body?.items,
+                promoCode: req.body?.promoCode || "",
             });
 
             if (!result.ok) {
@@ -69,6 +157,7 @@ export function createPaymentRouter({ fetchImpl } = {}) {
             }
 
             const config = getSepayConfig();
+            broadcastOrderUpdate(result.order, config);
             return ok(res, buildOrderStatusPayload(result.order, config), 201);
         } catch (err) {
             return next(err);
@@ -85,8 +174,12 @@ export function createPaymentRouter({ fetchImpl } = {}) {
                 return fail(res, 404, "Không tìm thấy đơn hàng");
             }
 
-            if (order.status === "paid") {
+            if (PAID_ORDER_STATUSES.has(order.status)) {
                 return ok(res, buildOrderStatusPayload(order, config, { source: "database" }));
+            }
+
+            if (order.status === "cancelled") {
+                return ok(res, buildOrderStatusPayload(order, config, { source: "database", confirmed: false }));
             }
 
             let fallbackChecked = false;
@@ -131,6 +224,7 @@ export function createPaymentRouter({ fetchImpl } = {}) {
                     fallbackError = fallbackResult.error || null;
                     if (fallbackResult.order) {
                         order = fallbackResult.order;
+                        broadcastOrderUpdate(order, config);
                     } else {
                         order = findOrderByCode(orderCode) || order;
                     }
@@ -143,7 +237,7 @@ export function createPaymentRouter({ fetchImpl } = {}) {
             return ok(
                 res,
                 buildOrderStatusPayload(order, config, {
-                    source: order.status === "paid" ? "sepay_fallback" : "pending",
+                    source: PAID_ORDER_STATUSES.has(order.status) ? "sepay_fallback" : order.status,
                     fallbackChecked,
                     fallbackError,
                 }),
@@ -153,29 +247,88 @@ export function createPaymentRouter({ fetchImpl } = {}) {
         }
     });
 
-    // PATCH /api/orders/:code/status -> Cập nhật trạng thái đơn hàng qua API
-    router.patch("/orders/:code/status", requireAuth, async (req, res, next) => {
+    // PATCH & PUT /api/orders/:code/status -> Cập nhật trạng thái đơn hàng thủ công từ trang quản lý
+    async function handleUpdateOrderStatus(req, res, next) {
         try {
-            const config = getSepayConfig();
-            const orderCode = String(req.params.code || "").trim().toUpperCase();
-            const { status, paidAmount, transactionId, referenceCode, gateway, transferContent } = req.body || {};
-
-            const result = await updateOrderStatus(orderCode, status, {
-                paidAmount,
-                transactionId,
-                referenceCode,
-                gateway,
-                transferContent,
+            const result = await updateOrderStatus(req.params.code, req.body?.status, {
+                note: req.body?.note,
             });
-
-            if (result.invalidStatus) {
-                return fail(res, 400, "Trạng thái đơn hàng không hợp lệ (pending, paid, cancelled, failed)");
+            if (!result.ok) {
+                return fail(res, result.statusCode, result.error);
             }
-            if (!result.found) {
+
+            const config = getSepayConfig();
+            broadcastOrderUpdate(result.order, config);
+            return ok(res, {
+                ...buildOrderStatusPayload(result.order, config),
+                allowedStatuses: ORDER_STATUSES,
+            });
+        } catch (err) {
+            return next(err);
+        }
+    }
+
+    // PATCH & PUT /api/orders/:code/status -> Chỉ Admin được đổi trạng thái đơn hàng
+    router.patch("/orders/:code/status", requireAuth, requireRole("admin"), handleUpdateOrderStatus);
+    router.put("/orders/:code/status", requireAuth, requireRole("admin"), handleUpdateOrderStatus);
+
+    // POST /api/orders/:code/cancel -> User hủy đơn hàng khi đang pending
+    router.post("/orders/:code/cancel", requireAuth, async (req, res, next) => {
+        try {
+            const result = await cancelOrderByUser(req.params.code, req.user.sub, {
+                isAdmin: req.user.role === "admin",
+                reason: req.body?.reason,
+            });
+            if (!result.ok) {
+                return fail(res, result.statusCode, result.error);
+            }
+            const config = getSepayConfig();
+            broadcastOrderUpdate(result.order, config);
+            return ok(res, buildOrderStatusPayload(result.order, config));
+        } catch (err) {
+            return next(err);
+        }
+    });
+
+    // POST /api/orders/:code/buy-again -> Đưa sản phẩm từ đơn cũ vào giỏ hàng của User
+    router.post("/orders/:code/buy-again", requireAuth, async (req, res, next) => {
+        try {
+            const order = findOrderByCode(req.params.code);
+            if (!order) {
                 return fail(res, 404, "Không tìm thấy đơn hàng");
             }
+            const isAdmin = req.user.role === "admin";
+            if (!isAdmin && String(order.userId || "") !== String(req.user.sub || "")) {
+                return fail(res, 403, "Bạn không có quyền mua lại đơn hàng này");
+            }
 
-            return ok(res, buildOrderStatusPayload(result.order, config, { source: "api_update" }));
+            const { readyItems, warnings } = prepareBuyAgainItems(order);
+            if (readyItems.length === 0) {
+                return fail(res, 400, warnings[0] || "Không có sản phẩm khả dụng để mua lại");
+            }
+
+            const existingCart = getCartByUserId(req.user.sub);
+            const merged = [...existingCart];
+            for (const nextItem of readyItems) {
+                const idx = merged.findIndex((c) => String(c.id) === String(nextItem.id));
+                if (idx !== -1) {
+                    const maxStock = Number(nextItem.ton_kho || 99);
+                    merged[idx] = {
+                        ...merged[idx],
+                        ...nextItem,
+                        quantity: Math.min(maxStock, Number(merged[idx].quantity || 0) + nextItem.quantity),
+                    };
+                } else {
+                    merged.push(nextItem);
+                }
+            }
+
+            const savedItems = await saveCartForUser(req.user.sub, merged);
+            return ok(res, {
+                items: savedItems,
+                addedCount: readyItems.length,
+                warnings,
+            });
         } catch (err) {
             return next(err);
         }
@@ -225,13 +378,17 @@ export function createPaymentRouter({ fetchImpl } = {}) {
                 );
             }
 
-            await markOrderAsPaid(orderCode, {
+            const paidResult = await markOrderAsPaid(orderCode, {
                 paidAmount: transferAmount,
                 transactionId: payload.id ? String(payload.id) : null,
                 referenceCode: payload.referenceCode || null,
                 gateway: payload.gateway || config.bankCode,
                 transferContent: payload.content || null,
             });
+
+            if (paidResult.order) {
+                broadcastOrderUpdate(paidResult.order, config);
+            }
 
             return res.status(200).json({ success: true });
         } catch (err) {

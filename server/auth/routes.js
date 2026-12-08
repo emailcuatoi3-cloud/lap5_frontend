@@ -45,6 +45,15 @@ function issueToken(user) {
     return createToken({ sub: user.id, email: user.email, role: user.role });
 }
 
+function setAuthCookie(res, token) {
+    res.cookie("auth_token", token, {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 24 * 60 * 60 * 1000,
+    });
+}
+
 export function createAuthRouter({ sendOtpEmail = sendPasswordResetOtpEmail } = {}) {
     const router = Router();
 
@@ -59,7 +68,9 @@ export function createAuthRouter({ sendOtpEmail = sendPasswordResetOtpEmail } = 
 
             const passwordHash = await bcrypt.hash(req.body.password, BCRYPT_ROUNDS);
             const user = await createUser({ email, name: String(req.body.name || "").trim(), passwordHash });
-            return ok(res, { user: toPublicUser(user), token: issueToken(user) }, 201);
+            const token = issueToken(user);
+            setAuthCookie(res, token);
+            return ok(res, { user: toPublicUser(user), token }, 201);
         } catch (err) {
             return next(err);
         }
@@ -75,7 +86,64 @@ export function createAuthRouter({ sendOtpEmail = sendPasswordResetOtpEmail } = 
             const match = user && (await bcrypt.compare(req.body.password, user.passwordHash));
             if (!match) return fail(res, 401, "Sai email hoặc mật khẩu");
 
-            return ok(res, { user: toPublicUser(user), token: issueToken(user) });
+            const token = issueToken(user);
+            setAuthCookie(res, token);
+            return ok(res, { user: toPublicUser(user), token });
+        } catch (err) {
+            return next(err);
+        }
+    });
+
+    // POST /auth/social  { provider: "google" | "facebook", accessToken } -> đổi sang JWT backend
+    router.post("/social", async (req, res, next) => {
+        try {
+            const provider = String(req.body?.provider || "").trim().toLowerCase();
+            const accessToken = String(req.body?.accessToken || "").trim();
+            if (!["google", "facebook"].includes(provider) || !accessToken) {
+                return fail(res, 400, "Thiếu provider hoặc accessToken hợp lệ");
+            }
+
+            let profile = null;
+            if (provider === "google") {
+                const resp = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+                    headers: { Authorization: `Bearer ${accessToken}` },
+                });
+                if (!resp.ok) {
+                    return fail(res, 401, "Token Google không hợp lệ hoặc đã hết hạn");
+                }
+                const data = await resp.json();
+                profile = {
+                    id: data.sub,
+                    email: data.email || `google_${data.sub}@social.local`,
+                    name: data.name || "Google User",
+                };
+            } else {
+                const url = `https://graph.facebook.com/me?fields=id,name,email&access_token=${encodeURIComponent(accessToken)}`;
+                const resp = await fetch(url);
+                if (!resp.ok) {
+                    return fail(res, 401, "Token Facebook không hợp lệ hoặc đã hết hạn");
+                }
+                const data = await resp.json();
+                profile = {
+                    id: data.id,
+                    email: data.email || `facebook_${data.id}@social.local`,
+                    name: data.name || "Facebook User",
+                };
+            }
+
+            const email = String(profile.email).trim().toLowerCase();
+            let user = await findUserByEmail(email);
+            if (!user) {
+                user = await createUser({
+                    email,
+                    name: String(profile.name || "").trim(),
+                    passwordHash: "",
+                });
+            }
+
+            const token = issueToken(user);
+            setAuthCookie(res, token);
+            return ok(res, { user: toPublicUser(user), token });
         } catch (err) {
             return next(err);
         }
@@ -178,7 +246,13 @@ export function createAuthRouter({ sendOtpEmail = sendPasswordResetOtpEmail } = 
         return ok(res, { payload: result.payload });
     });
 
-    // GET /auth/me  (Authorization: Bearer <token>) -> thông tin user hiện tại
+    // POST /auth/logout -> xóa HttpOnly cookie
+    router.post("/logout", (_req, res) => {
+        res.clearCookie("auth_token", { path: "/" });
+        return ok(res, { message: "Đã đăng xuất" });
+    });
+
+    // GET /auth/me  (Authorization: Bearer <token> hoặc cookie) -> thông tin user hiện tại
     router.get("/me", requireAuth, async (req, res, next) => {
         try {
             const user = await findUserById(req.user.sub);

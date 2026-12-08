@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, computed, watch } from "vue";
-import { useReviewStore } from "../stores/reviewStore.js";
+import { useReviews } from "../composables/useReviews.js";
 import ReviewItem from "./ReviewItem.vue";
 
 const props = defineProps({
@@ -14,7 +14,7 @@ const props = defineProps({
   },
 });
 
-const reviewStore = useReviewStore();
+const reviewStore = useReviews();
 
 const FILTER_OPTIONS = [
   { value: "all", label: "Tất cả" },

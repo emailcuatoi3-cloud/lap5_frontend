@@ -1,13 +1,13 @@
 <script setup>
 import { ref, onMounted, reactive } from 'vue';
 import apiService from '../api/api.js';
-import { useCartStore } from '../stores/cart.js';
+import { useCart } from '../composables/useCart.js';
 
-const cartStore = useCartStore();
+const { addToCart } = useCart();
 const cartNotice = ref('');
 
 const handleAddToCart = (item) => {
-  const result = cartStore.addToCart(item, 1);
+  const result = addToCart(item, 1);
   cartNotice.value = result.message;
 };
 const isLoading = ref(false);

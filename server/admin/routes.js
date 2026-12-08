@@ -47,11 +47,8 @@ export function createAdminRouter() {
             const orderCode = String(req.params.code || "").trim().toUpperCase();
             const { status } = req.body || {};
             const result = await updateOrderStatus(orderCode, status);
-            if (result.invalidStatus) {
-                return fail(res, 400, "Trạng thái đơn hàng không hợp lệ (pending, paid, cancelled, failed)");
-            }
-            if (!result.found) {
-                return fail(res, 404, "Không tìm thấy đơn hàng");
+            if (!result.ok) {
+                return fail(res, result.statusCode || 400, result.error || "Không thể cập nhật trạng thái đơn hàng");
             }
             return ok(res, result.order);
         } catch (err) {

@@ -3,21 +3,19 @@ import { ref, computed, onMounted } from "vue";
 import { useRouter } from 'vue-router';
 import ListProduct from './components/ProductList.vue';
 import ProductListAPI from './components/ProductListAPI.vue';
-import { storeToRefs } from 'pinia';
 import { useAuth } from './composables/useAuth.js';
-import { useCartStore } from './stores/cart.js';
+import { useCart } from './composables/useCart.js';
 
 const router = useRouter();
-const { user, isAuthenticated, logout, fetchMe } = useAuth();
-const cartStore = useCartStore();
-const { totalItems } = storeToRefs(cartStore);
+const { user, isAuthenticated, isAdmin, logout, fetchMe } = useAuth();
+const { totalItems } = useCart();
 
 onMounted(() => {
   fetchMe();
 });
 
 const handleLogout = async () => {
-  logout();
+  await logout();
   await router.push('/login');
 };
 const name = ref('');
@@ -54,13 +52,22 @@ const chageEmail = (event) => {
 <template>
   <div class="container">
     <nav class="navbar navbar-expand-lg navbar-light bg-light rounded px-3 my-3">
-      <div class="navbar-nav me-auto gap-2 flex-row">
+      <div class="navbar-nav me-auto gap-2 flex-row flex-wrap">
         <router-link class="nav-link" to="/">Home</router-link>
         <router-link class="nav-link" to="/collection">Collection</router-link>
         <router-link class="nav-link" to="/reviews">Đánh giá</router-link>
         <router-link class="nav-link" to="/products-manage">Quản lý SP</router-link>
+        <router-link v-if="isAuthenticated" class="nav-link" to="/my-orders">
+          Đơn hàng của tôi
+        </router-link>
+        <router-link v-if="isAdmin" class="nav-link" to="/orders">
+          Quản lý đơn hàng
+        </router-link>
+        <router-link v-if="isAdmin" class="nav-link" to="/promotions-manage">
+          Khuyến mãi
+        </router-link>
         <router-link
-          v-if="user?.role === 'admin'"
+          v-if="isAdmin"
           class="nav-link fw-semibold text-primary"
           to="/admin/stats"
         >

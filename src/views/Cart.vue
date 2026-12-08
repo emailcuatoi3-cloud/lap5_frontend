@@ -1,64 +1,95 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { storeToRefs } from "pinia";
 import apiService from "../api/api.js";
-import { useCartStore, formatCurrency } from "../stores/cart.js";
+import { useCart, formatCurrency } from "../composables/useCart.js";
+import { useOrders } from "../composables/useOrders.js";
 import { useAuth } from "../composables/useAuth.js";
-
-const FALLBACK_SAMPLE_PRODUCTS = [
-  {
-    id: "SP001",
-    ten: "Điện Thoại Thông Minh X1",
-    gia: 12500000,
-    hinh_anh: "https://picsum.photos/400/400?random=1",
-    ton_kho: 45,
-  },
-  {
-    id: "SP002",
-    ten: "Tai Nghe Bluetooth Không Dây Pro",
-    gia: 850000,
-    hinh_anh: "https://picsum.photos/400/400?random=2",
-    ton_kho: 120,
-  },
-  {
-    id: "SP003",
-    ten: "Balo Du Lịch Chống Nước",
-    gia: 450000,
-    hinh_anh: "https://picsum.photos/400/400?random=3",
-    ton_kho: 80,
-  },
-];
+import { usePromotions } from "../composables/usePromotions.js";
 
 const router = useRouter();
-const cartStore = useCartStore();
-const { items, totalItems, totalPrice } = storeToRefs(cartStore);
-const { addToCart, updateQuantity, removeFromCart, clearCart } = cartStore;
+const { items, totalItems, totalPrice, addToCart, updateQuantity, removeFromCart, clearCart } =
+  useCart();
+const { createOrder } = useOrders();
 const { isAuthenticated, logout } = useAuth();
+const { availablePromotions, fetchAvailablePromotions, applyPromotion } = usePromotions();
 
 const orderMessage = ref("");
 const checkoutError = ref("");
 const isSeeding = ref(false);
 const isSubmitting = ref(false);
 
+const promoCodeInput = ref("");
+const appliedPromo = ref(null);
+const promoError = ref("");
+const isApplyingPromo = ref(false);
+
+const discountAmount = computed(() => Number(appliedPromo.value?.discountAmount || 0));
+const finalTotalPrice = computed(() =>
+  Math.max(0, totalPrice.value - discountAmount.value)
+);
+
+watch(totalPrice, async (newTotal) => {
+  if (!appliedPromo.value?.promotion?.code) return;
+  if (newTotal <= 0) {
+    appliedPromo.value = null;
+    return;
+  }
+  try {
+    appliedPromo.value = await applyPromotion(appliedPromo.value.promotion.code, newTotal);
+    promoError.value = "";
+  } catch (err) {
+    promoError.value = err?.response?.data?.error || "Mã giảm giá không còn hợp lệ";
+    appliedPromo.value = null;
+  }
+});
+
+const handleApplyPromo = async (codeOverride = "") => {
+  const code = String(codeOverride || promoCodeInput.value || "").trim().toUpperCase();
+  promoError.value = "";
+  if (!code) {
+    promoError.value = "Vui lòng nhập mã khuyến mãi";
+    return;
+  }
+  if (!isAuthenticated.value) {
+    await router.push({ path: "/login", query: { redirect: "/cart" } });
+    return;
+  }
+
+  promoCodeInput.value = code;
+  isApplyingPromo.value = true;
+  try {
+    appliedPromo.value = await applyPromotion(code, totalPrice.value);
+  } catch (err) {
+    appliedPromo.value = null;
+    promoError.value =
+      err?.response?.data?.error || err?.message || "Không thể áp dụng mã khuyến mãi";
+  } finally {
+    isApplyingPromo.value = false;
+  }
+};
+
+const handleRemovePromo = () => {
+  appliedPromo.value = null;
+  promoCodeInput.value = "";
+  promoError.value = "";
+};
+
 const handleSeedCart = async () => {
   isSeeding.value = true;
   orderMessage.value = "";
+  checkoutError.value = "";
   try {
-    let sourceProducts = FALLBACK_SAMPLE_PRODUCTS;
-    try {
-      const response = await apiService.get("products?_per_page=3");
-      const list = Array.isArray(response.data)
-        ? response.data
-        : response.data?.data;
-      if (Array.isArray(list) && list.length > 0) {
-        sourceProducts = list.slice(0, 3);
-      }
-    } catch {
-      // Dùng dữ liệu mẫu dự phòng nếu chưa bật server
+    const response = await apiService.get("products?_per_page=3");
+    const list = Array.isArray(response.data) ? response.data : response.data?.data;
+    if (!Array.isArray(list) || list.length === 0) {
+      checkoutError.value = "Không có sản phẩm nào trong Database.";
+      return;
     }
-
-    sourceProducts.forEach((p, idx) => addToCart(p, idx === 0 ? 1 : 2));
+    list.slice(0, 3).forEach((p, idx) => addToCart(p, idx === 0 ? 1 : 2));
+  } catch (err) {
+    checkoutError.value =
+      err?.response?.data?.error || err?.message || "Không thể tải sản phẩm từ API.";
   } finally {
     isSeeding.value = false;
   }
@@ -67,6 +98,7 @@ const handleSeedCart = async () => {
 const handleClearCart = () => {
   if (!confirm("Bạn có chắc chắn muốn xóa toàn bộ giỏ hàng?")) return;
   clearCart();
+  handleRemovePromo();
 };
 
 const handleCheckout = async () => {
@@ -78,22 +110,18 @@ const handleCheckout = async () => {
   checkoutError.value = "";
   isSubmitting.value = true;
   try {
-    const response = await apiService.post("/api/orders", {
-      items: items.value.map((item) => ({
+    const createdOrder = await createOrder(
+      items.value.map((item) => ({
         id: item.id,
         ten: item.ten,
         gia: item.gia,
         hinh_anh: item.hinh_anh,
         quantity: item.quantity,
       })),
-    });
+      appliedPromo.value?.promotion?.code || ""
+    );
 
-    const createdCode = response.data?.data?.code;
-    if (!createdCode) {
-      throw new Error("Không nhận được mã đơn hàng từ server");
-    }
-
-    await router.push(`/payment/${createdCode}`);
+    await router.push(`/payment/${createdOrder.code}`);
   } catch (err) {
     if (err?.response?.status === 401) {
       logout();
@@ -109,55 +137,11 @@ const handleCheckout = async () => {
   }
 };
 
-const orders = ref([]);
-const isLoadingOrders = ref(false);
-const updatingOrderCode = ref("");
-
-const ORDER_STATUS_META = {
-  pending: { label: "Chờ thanh toán", badge: "bg-warning text-dark" },
-  paid: { label: "Đã thanh toán", badge: "bg-success" },
-  cancelled: { label: "Đã hủy", badge: "bg-secondary" },
-  failed: { label: "Thất bại", badge: "bg-danger" },
-};
-
-const getStatusMeta = (status) =>
-  ORDER_STATUS_META[status] || { label: status || "Không rõ", badge: "bg-light text-dark" };
-
-const fetchOrders = async () => {
-  if (!isAuthenticated.value) {
-    orders.value = [];
-    return;
+onMounted(() => {
+  if (isAuthenticated.value) {
+    fetchAvailablePromotions();
   }
-  isLoadingOrders.value = true;
-  try {
-    const res = await apiService.get("/api/orders");
-    orders.value = Array.isArray(res.data?.data) ? res.data.data : [];
-  } catch {
-    orders.value = [];
-  } finally {
-    isLoadingOrders.value = false;
-  }
-};
-
-const handleCancelOrder = async (code) => {
-  if (!confirm(`Bạn có chắc muốn hủy đơn hàng ${code}?`)) return;
-  updatingOrderCode.value = code;
-  try {
-    const res = await apiService.patch(`/api/orders/${encodeURIComponent(code)}/status`, {
-      status: "cancelled",
-    });
-    const updated = res.data?.data;
-    if (updated) {
-      orders.value = orders.value.map((o) => (o.code === code ? updated : o));
-    }
-  } catch (err) {
-    alert(err?.response?.data?.error || "Không thể cập nhật trạng thái đơn hàng");
-  } finally {
-    updatingOrderCode.value = "";
-  }
-};
-
-onMounted(fetchOrders);
+});
 </script>
 
 <template>
@@ -180,14 +164,6 @@ onMounted(fetchOrders);
     </div>
 
     <div
-      v-if="checkoutError"
-      class="alert alert-danger"
-      role="alert"
-    >
-      {{ checkoutError }}
-    </div>
-
-    <div
       v-if="orderMessage"
       class="alert alert-success d-flex justify-content-between align-items-center"
       role="alert"
@@ -196,6 +172,10 @@ onMounted(fetchOrders);
       <router-link to="/" class="btn btn-sm btn-success">
         Tiếp tục mua sắm
       </router-link>
+    </div>
+
+    <div v-if="checkoutError" class="alert alert-danger py-2" role="alert">
+      {{ checkoutError }}
     </div>
 
     <div v-if="items.length === 0" class="card border-0 shadow-sm text-center py-5">
@@ -214,7 +194,7 @@ onMounted(fetchOrders);
             :disabled="isSeeding"
             @click="handleSeedCart"
           >
-            {{ isSeeding ? "Đang tạo..." : "Tạo dữ liệu mẫu" }}
+            {{ isSeeding ? "Đang tải..." : "Thêm sản phẩm từ API" }}
           </button>
         </div>
       </div>
@@ -311,9 +291,68 @@ onMounted(fetchOrders);
         <div class="card border-0 shadow-sm">
           <div class="card-body p-4">
             <h5 class="fw-bold mb-3">Tóm tắt đơn hàng</h5>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Mã khuyến mãi</label>
+              <div class="input-group input-group-sm">
+                <input
+                  v-model.trim="promoCodeInput"
+                  type="text"
+                  class="form-control text-uppercase"
+                  placeholder="Nhập mã giảm giá"
+                  :disabled="isApplyingPromo"
+                />
+                <button
+                  v-if="!appliedPromo"
+                  type="button"
+                  class="btn btn-outline-primary"
+                  :disabled="isApplyingPromo"
+                  @click="handleApplyPromo()"
+                >
+                  {{ isApplyingPromo ? "..." : "Áp dụng" }}
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  class="btn btn-outline-danger"
+                  @click="handleRemovePromo"
+                >
+                  Gỡ mã
+                </button>
+              </div>
+              <div v-if="promoError" class="text-danger small mt-1">{{ promoError }}</div>
+              <div v-if="appliedPromo" class="text-success small mt-1">
+                Đã áp dụng <strong>{{ appliedPromo.promotion.code }}</strong>:
+                {{ appliedPromo.promotion.name }}
+              </div>
+
+              <div v-if="availablePromotions.length > 0 && !appliedPromo" class="mt-2">
+                <div class="text-muted small mb-1">Mã khả dụng:</div>
+                <div class="d-flex flex-wrap gap-1">
+                  <button
+                    v-for="p in availablePromotions"
+                    :key="p.id"
+                    type="button"
+                    class="btn btn-light border btn-sm py-0 px-2"
+                    @click="handleApplyPromo(p.code)"
+                  >
+                    {{ p.code }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <div class="d-flex justify-content-between mb-2">
               <span class="text-muted">Tổng số lượng</span>
               <span>{{ totalItems }} sản phẩm</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">Tạm tính</span>
+              <span>{{ formatCurrency(totalPrice) }}</span>
+            </div>
+            <div v-if="discountAmount > 0" class="d-flex justify-content-between mb-2 text-success">
+              <span>Giảm giá</span>
+              <span>-{{ formatCurrency(discountAmount) }}</span>
             </div>
             <div class="d-flex justify-content-between mb-2">
               <span class="text-muted">Phí vận chuyển</span>
@@ -323,7 +362,7 @@ onMounted(fetchOrders);
             <div class="d-flex justify-content-between align-items-center mb-4">
               <span class="fw-bold">Tổng thanh toán</span>
               <span class="fs-5 fw-bold text-primary">
-                {{ formatCurrency(totalPrice) }}
+                {{ formatCurrency(finalTotalPrice) }}
               </span>
             </div>
 
@@ -333,8 +372,13 @@ onMounted(fetchOrders);
               :disabled="isSubmitting"
               @click="handleCheckout"
             >
-              <template v-if="isSubmitting">Đang tạo đơn hàng...</template>
-              <template v-else>{{ isAuthenticated ? "Thanh toán qua SePay (VietQR)" : "Đăng nhập để thanh toán" }}</template>
+              {{
+                isSubmitting
+                  ? "Đang tạo đơn hàng..."
+                  : isAuthenticated
+                    ? "Thanh toán qua SePay (VietQR)"
+                    : "Đăng nhập để thanh toán"
+              }}
             </button>
             <router-link to="/" class="btn btn-outline-secondary w-100">
               Tiếp tục mua sắm
@@ -345,79 +389,17 @@ onMounted(fetchOrders);
     </div>
 
     <div v-if="isAuthenticated" class="card border-0 shadow-sm mt-4">
-      <div class="card-body p-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <h5 class="fw-bold mb-0">Đơn hàng & Trạng thái</h5>
-          <button
-            type="button"
-            class="btn btn-sm btn-outline-secondary"
-            :disabled="isLoadingOrders"
-            @click="fetchOrders"
-          >
-            {{ isLoadingOrders ? "Đang tải..." : "Làm mới" }}
-          </button>
+      <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="fw-bold mb-1">Theo dõi đơn hàng &amp; trạng thái</h5>
+          <p class="text-muted small mb-0">
+            Xem lịch sử đơn hàng, thanh toán lại, hủy đơn hoặc mua lại nhanh chóng.
+          </p>
         </div>
-
-        <div v-if="isLoadingOrders" class="text-muted py-3 text-center">
-          Đang tải danh sách đơn hàng...
-        </div>
-        <div v-else-if="orders.length === 0" class="text-muted py-3 text-center">
-          Bạn chưa có đơn hàng nào.
-        </div>
-        <div v-else class="table-responsive">
-          <table class="table align-middle mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>Mã đơn</th>
-                <th>Tổng tiền</th>
-                <th>Trạng thái</th>
-                <th>Ngày tạo</th>
-                <th class="text-end">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="ord in orders" :key="ord.code">
-                <td class="fw-semibold">{{ ord.code }}</td>
-                <td class="text-primary fw-semibold">{{ formatCurrency(ord.totalAmount) }}</td>
-                <td>
-                  <span class="badge" :class="getStatusMeta(ord.status).badge">
-                    {{ getStatusMeta(ord.status).label }}
-                  </span>
-                </td>
-                <td class="text-muted small">
-                  {{ ord.createdAt ? new Date(ord.createdAt).toLocaleString("vi-VN") : "-" }}
-                </td>
-                <td class="text-end">
-                  <div class="btn-group btn-group-sm" v-if="ord.status === 'pending'">
-                    <router-link
-                      :to="`/payment/${ord.code}`"
-                      class="btn btn-outline-primary"
-                    >
-                      Thanh toán
-                    </router-link>
-                    <button
-                      type="button"
-                      class="btn btn-outline-danger"
-                      :disabled="updatingOrderCode === ord.code"
-                      @click="handleCancelOrder(ord.code)"
-                    >
-                      {{ updatingOrderCode === ord.code ? "Đang hủy..." : "Hủy đơn" }}
-                    </button>
-                  </div>
-                  <router-link
-                    v-else
-                    :to="`/payment/${ord.code}`"
-                    class="btn btn-sm btn-outline-secondary"
-                  >
-                    Chi tiết
-                  </router-link>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <router-link to="/my-orders" class="btn btn-outline-primary btn-sm">
+          Xem đơn hàng của tôi
+        </router-link>
       </div>
     </div>
   </div>
 </template>
-

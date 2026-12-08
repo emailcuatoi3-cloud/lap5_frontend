@@ -1,8 +1,12 @@
+const PAID_STATUSES = new Set(["paid", "processing", "shipping", "completed"]);
+
 const STATUS_META = [
-    { status: "paid", label: "Đã thanh toán" },
     { status: "pending", label: "Chờ thanh toán" },
+    { status: "paid", label: "Đã thanh toán" },
+    { status: "processing", label: "Đang xử lý" },
+    { status: "shipping", label: "Đang giao" },
+    { status: "completed", label: "Hoàn thành" },
     { status: "cancelled", label: "Đã hủy" },
-    { status: "failed", label: "Thất bại" },
 ];
 
 const RANGE_OPTIONS = {
@@ -30,7 +34,7 @@ function getOrderRevenue(order) {
 }
 
 function getOrderTimestamp(order) {
-    const raw = order.status === "paid" ? order.paidAt || order.createdAt : order.createdAt;
+    const raw = PAID_STATUSES.has(order.status) ? order.paidAt || order.createdAt : order.createdAt;
     const ms = raw ? new Date(raw).getTime() : 0;
     return Number.isNaN(ms) ? 0 : ms;
 }
@@ -124,9 +128,9 @@ export function computeAdminStats({
         return !Number.isNaN(ms) && ms >= cutoffMs;
     };
 
-    const rangedOrders = orders.filter((o) => isInRange(o.status === "paid" ? o.paidAt || o.createdAt : o.createdAt));
-    const paidRangedOrders = rangedOrders.filter((o) => o.status === "paid");
-    const allPaidOrders = orders.filter((o) => o.status === "paid");
+    const rangedOrders = orders.filter((o) => isInRange(PAID_STATUSES.has(o.status) ? o.paidAt || o.createdAt : o.createdAt));
+    const paidRangedOrders = rangedOrders.filter((o) => PAID_STATUSES.has(o.status));
+    const allPaidOrders = orders.filter((o) => PAID_STATUSES.has(o.status));
 
     const totalRevenue = paidRangedOrders.reduce((sum, o) => sum + getOrderRevenue(o), 0);
     const allTimeRevenue = allPaidOrders.reduce((sum, o) => sum + getOrderRevenue(o), 0);

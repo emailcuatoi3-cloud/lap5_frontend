@@ -2,15 +2,15 @@
 import { useRoute } from "vue-router";
 import { ref, computed, onMounted, watch } from "vue";
 import apiService from "../api/api.js";
-import { useCartStore, formatCurrency } from "../stores/cart.js";
-import { useReviewStore } from "../stores/reviewStore.js";
+import { useCart, formatCurrency } from "../composables/useCart.js";
+import { useReviews } from "../composables/useReviews.js";
 import ReviewForm from "../components/ReviewForm.vue";
 import ReviewList from "../components/ReviewList.vue";
 
 const route = useRoute();
 const productId = computed(() => String(route.params.id || ""));
-const cartStore = useCartStore();
-const reviewStore = useReviewStore();
+const { addToCart } = useCart();
+const reviewStore = useReviews();
 
 const quantity = ref(1);
 const cartFeedback = ref(null);
@@ -18,7 +18,7 @@ const productDetails = ref(null);
 
 const handleAddToCart = () => {
   if (!productDetails.value) return;
-  cartFeedback.value = cartStore.addToCart(productDetails.value, quantity.value);
+  cartFeedback.value = addToCart(productDetails.value, quantity.value);
 };
 
 const fetchProductDetails = async () => {

@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuth } from "../composables/useAuth.js";
 import { useSocialAuth } from "../composables/useSocialAuth.js";
+import { useCart } from "../composables/useCart.js";
 import apiService from "@/api/api.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -12,6 +13,7 @@ const router = useRouter();
 const route = useRoute();
 const { setSession } = useAuth();
 const { loginWithGoogle, loginWithFacebook } = useSocialAuth();
+const { loadCartFromServer } = useCart();
 
 const email = ref("");
 const password = ref("");
@@ -46,11 +48,26 @@ const handleSocialLogin = async (provider) => {
         ? await loginWithGoogle()
         : await loginWithFacebook();
 
-    setSession(result.token, result.user);
+    const response = await apiService.post("/auth/social", {
+      provider,
+      accessToken: result.token,
+    });
+    const payload = response.data?.data;
+    if (!payload?.token || !payload?.user) {
+      throw new Error("Không thể tạo phiên đăng nhập từ máy chủ");
+    }
+
+    setSession(payload.token, {
+      ...payload.user,
+      avatar: result.user?.avatar || "",
+    });
+    await loadCartFromServer();
     await router.push(getRedirectPath());
   } catch (error) {
     errorMessage.value =
-      error?.message || `Đăng nhập ${provider} thất bại`;
+      error?.response?.data?.error ||
+      error?.message ||
+      `Đăng nhập ${provider} thất bại`;
   } finally {
     socialLoading.value = "";
   }
@@ -78,6 +95,7 @@ const login = async () => {
       alert("Đăng nhập thành công");
       console.log(token);
       setSession(token, user);
+      await loadCartFromServer();
 
       await router.push(getRedirectPath());
     } else {

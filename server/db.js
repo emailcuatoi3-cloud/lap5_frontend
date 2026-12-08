@@ -11,4 +11,4 @@ const DB_PATH = process.env.DB_PATH || fileURLToPath(new URL("./db.json", import
  */
 export const db = new Low(new JSONFile(DB_PATH), {});
 await db.read();
-db.data = { users: [], passwordResetOtps: [], orders: [], reviews: [], ...(db.data || {}) };
+db.data = { users: [], passwordResetOtps: [], orders: [], carts: [], promotions: [], reviews: [], ...(db.data || {}) };

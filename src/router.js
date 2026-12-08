@@ -8,6 +8,9 @@ import ForgotPassword from './views/ForgotPassword.vue'
 import Cart from './views/Cart.vue'
 import ProductAdmin from './views/ProductAdmin.vue'
 import Payment from './views/Payment.vue'
+import Orders from './views/Orders.vue'
+import MyOrders from './views/MyOrders.vue'
+import PromotionsAdmin from './views/PromotionsAdmin.vue'
 import ProductReview from './views/ProductReview.vue'
 import AdminDashboard from './views/AdminDashboard.vue'
 import { useAuth } from './composables/useAuth.js'
@@ -20,7 +23,10 @@ const routes = [
   { path: '/product/:id', component: ProductDetail },
   { path: '/cart', component: Cart },
   { path: '/products-manage', component: ProductAdmin },
-  { path: '/admin/stats', component: AdminDashboard, meta: { requiresAuth: true, roles: ['admin'] } },
+  { path: '/my-orders', component: MyOrders, meta: { requiresAuth: true } },
+  { path: '/orders', component: Orders, meta: { requiresAuth: true, requiresAdmin: true } },
+  { path: '/promotions-manage', component: PromotionsAdmin, meta: { requiresAuth: true, requiresAdmin: true } },
+  { path: '/admin/stats', component: AdminDashboard, meta: { requiresAuth: true, requiresAdmin: true } },
   { path: '/payment/:code', component: Payment, meta: { requiresAuth: true } },
   { path: '/login', component: Login, meta: { guestOnly: true } },
   { path: '/register', component: Register, meta: { guestOnly: true } },
@@ -29,14 +35,18 @@ const routes = [
 
 // Khởi tạo router
 const router = createRouter({
-  history: createWebHistory(), // Sử dụng HTML5 history mode (không có dấu # trên URL)
+  history: createWebHistory(),
   routes,
 })
 
-router.beforeEach((to) => {
-  const { isAuthenticated, user } = useAuth()
+router.beforeEach(async (to) => {
+  const { isAuthenticated, isAdmin, user, ensureAuthChecked } = useAuth()
+  await ensureAuthChecked()
   if (to.meta.requiresAuth && !isAuthenticated.value) {
     return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  if (to.meta.requiresAdmin && !isAdmin.value) {
+    return '/'
   }
   if (to.meta.guestOnly && isAuthenticated.value) {
     return '/'

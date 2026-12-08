@@ -1,14 +1,29 @@
 import { verifyToken } from "./jwt.js";
 
+function parseCookieToken(cookieHeader = "", name = "auth_token") {
+    if (!cookieHeader) return "";
+    for (const part of String(cookieHeader).split(";")) {
+        const idx = part.indexOf("=");
+        if (idx === -1) continue;
+        const key = part.slice(0, idx).trim();
+        if (key === name) {
+            return decodeURIComponent(part.slice(idx + 1).trim());
+        }
+    }
+    return "";
+}
+
 /**
- * Middleware bảo vệ route: yêu cầu header "Authorization: Bearer <token>".
+ * Middleware bảo vệ route: chấp nhận header "Authorization: Bearer <token>" hoặc HttpOnly cookie "auth_token".
  * Nếu hợp lệ, gắn payload vào req.user.
  */
 export function requireAuth(req, res, next) {
     const header = req.headers.authorization || "";
-    const [scheme, token] = header.split(" ");
+    const [scheme, headerToken] = header.split(" ");
+    const bearerToken = scheme === "Bearer" && headerToken ? headerToken : "";
+    const token = bearerToken || parseCookieToken(req.headers.cookie);
 
-    if (scheme !== "Bearer" || !token) {
+    if (!token) {
         return res.status(401).json({ success: false, data: null, error: "Thiếu header Authorization: Bearer <token>" });
     }
 

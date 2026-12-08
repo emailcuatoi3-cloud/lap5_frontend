@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import apiService from "../api/api.js";
-import { formatCurrency } from "../stores/cart.js";
+import { formatCurrency } from "../composables/useCart.js";
 
 const RANGE_OPTIONS = [
   { value: "7d", label: "7 ngày qua" },
@@ -11,8 +11,11 @@ const RANGE_OPTIONS = [
 ];
 
 const STATUS_META = {
-  paid: { label: "Đã thanh toán", badge: "bg-success", bar: "bg-success" },
   pending: { label: "Chờ thanh toán", badge: "bg-warning text-dark", bar: "bg-warning" },
+  paid: { label: "Đã thanh toán", badge: "bg-success", bar: "bg-success" },
+  processing: { label: "Đang xử lý", badge: "bg-info text-dark", bar: "bg-info" },
+  shipping: { label: "Đang giao", badge: "bg-primary", bar: "bg-primary" },
+  completed: { label: "Hoàn thành", badge: "bg-success", bar: "bg-success" },
   cancelled: { label: "Đã hủy", badge: "bg-secondary", bar: "bg-secondary" },
   failed: { label: "Thất bại", badge: "bg-danger", bar: "bg-danger" },
 };
@@ -412,8 +415,10 @@ onMounted(fetchStats);
                     >
                       <option value="pending">Chờ thanh toán</option>
                       <option value="paid">Đã thanh toán</option>
+                      <option value="processing">Đang xử lý</option>
+                      <option value="shipping">Đang giao</option>
+                      <option value="completed">Hoàn thành</option>
                       <option value="cancelled">Đã hủy</option>
-                      <option value="failed">Thất bại</option>
                     </select>
                   </td>
                 </tr>

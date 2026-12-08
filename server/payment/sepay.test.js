@@ -50,6 +50,7 @@ const server = await new Promise((resolve) => {
 });
 const baseUrl = `http://127.0.0.1:${server.address().port}`;
 const userToken = createToken({ sub: "u-1", email: "buyer@example.com", role: "user" });
+const adminToken = createToken({ sub: "admin-1", email: "admin@example.com", role: "admin" });
 
 after(async () => {
     await new Promise((resolve) => server.close(resolve));
@@ -271,6 +272,99 @@ test("GET /api/orders/:code/status: fallback gọi SePay transactions/list với
     assert.equal(paidJson.data.source, "sepay_fallback");
     assert.equal(paidJson.data.referenceCode, "FT99887766");
     assert.equal(db.data.orders[0].status, "paid");
+});
+
+test("GET /api/orders & PATCH /api/orders/:code/status: liệt kê và cập nhật trạng thái đơn hàng", async () => {
+    const unauthList = await fetch(`${baseUrl}/api/orders`);
+    assert.equal(unauthList.status, 401);
+
+    const { json: created } = await createSampleOrder(2); // 100,000 VND
+    const code = created.data.code;
+
+    const listRes = await fetch(`${baseUrl}/api/orders`, {
+        headers: { Authorization: `Bearer ${userToken}` },
+    });
+    const listJson = await listRes.json();
+    assert.equal(listRes.status, 200);
+    assert.equal(listJson.data.length, 1);
+    assert.equal(listJson.data[0].code, code);
+
+    // User thường bị chặn 403 khi tự đổi trạng thái đơn hàng
+    const userPatch = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${userToken}`,
+        },
+        body: JSON.stringify({ status: "shipping" }),
+    });
+    assert.equal(userPatch.status, 403);
+
+    const invalidPatch = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: "invalid_status" }),
+    });
+    assert.equal(invalidPatch.status, 400);
+
+    const patchShipping = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: "shipping", note: "Đang giao nhanh" }),
+    });
+    const shippingJson = await patchShipping.json();
+    assert.equal(patchShipping.status, 200);
+    assert.equal(shippingJson.data.status, "shipping");
+    assert.equal(shippingJson.data.confirmed, true);
+    assert.equal(shippingJson.data.statusNote, "Đang giao nhanh");
+    assert.equal(db.data.orders[0].status, "shipping");
+
+    const statusCheck = await fetch(`${baseUrl}/api/orders/${code}/status`);
+    const statusCheckJson = await statusCheck.json();
+    assert.equal(statusCheck.status, 200);
+    assert.equal(statusCheckJson.data.confirmed, true);
+    assert.equal(statusCheckJson.data.source, "database");
+});
+
+test("POST /api/orders/:code/cancel & buy-again: User hủy đơn pending và mua lại vào giỏ hàng", async () => {
+    const { json: created } = await createSampleOrder(2);
+    const code = created.data.code;
+
+    // Hủy đơn pending -> thành công
+    const cancelRes = await fetch(`${baseUrl}/api/orders/${code}/cancel`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${userToken}`,
+        },
+        body: JSON.stringify({ reason: "Đổi ý" }),
+    });
+    const cancelJson = await cancelRes.json();
+    assert.equal(cancelRes.status, 200);
+    assert.equal(cancelJson.data.status, "cancelled");
+
+    // Hủy lại đơn đã hủy -> 400
+    const cancelAgain = await fetch(`${baseUrl}/api/orders/${code}/cancel`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${userToken}` },
+    });
+    assert.equal(cancelAgain.status, 400);
+
+    // Mua lại đơn cũ -> đưa sản phẩm vào giỏ trong DB
+    const buyAgainRes = await fetch(`${baseUrl}/api/orders/${code}/buy-again`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${userToken}` },
+    });
+    const buyAgainJson = await buyAgainRes.json();
+    assert.equal(buyAgainRes.status, 200);
+    assert.equal(buyAgainJson.data.addedCount, 1);
+    assert.equal(buyAgainJson.data.items[0].quantity, 2);
 });
 
 test("resourceRouter: không public collection orders", async () => {

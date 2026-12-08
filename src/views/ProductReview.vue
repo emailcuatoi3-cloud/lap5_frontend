@@ -1,10 +1,10 @@
 <script setup>
 import { ref, onMounted } from "vue";
-import { useReviewStore } from "../stores/reviewStore.js";
+import { useReviews } from "../composables/useReviews.js";
 import ReviewForm from "../components/ReviewForm.vue";
 import ReviewList from "../components/ReviewList.vue";
 
-const reviewStore = useReviewStore();
+const reviewStore = useReviews();
 const selectedProductFilter = ref("");
 
 onMounted(async () => {

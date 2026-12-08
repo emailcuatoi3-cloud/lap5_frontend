@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import apiService from "../api/api.js";
-import { formatCurrency } from "../stores/cart.js";
+import { formatCurrency } from "../composables/useCart.js";
 
 const products = ref([]);
 const isLoading = ref(false);
