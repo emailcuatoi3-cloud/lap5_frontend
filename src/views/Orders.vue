@@ -1,10 +1,14 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import OrderDetailModal from "../components/OrderDetailModal.vue";
+import CancelOrderModal from "../components/CancelOrderModal.vue";
+import AdminLayout from "../components/AdminLayout.vue";
 import { formatCurrency } from "../composables/useCart.js";
 import {
   ORDER_STATUS_OPTIONS,
   getOrderStatusMeta,
+  getSelectableStatusOptions,
+  isFinalOrderStatus,
   useOrders,
 } from "../composables/useOrders.js";
 
@@ -29,6 +33,7 @@ const activeStatusFilter = ref("all");
 const searchKeyword = ref("");
 const selectedStatuses = reactive({});
 const detailOrder = ref(null);
+const cancelTargetOrder = ref(null);
 
 watch(
   orders,
@@ -83,10 +88,32 @@ async function handleViewDetail(order) {
 async function handleStatusUpdate(order) {
   const nextStatus = selectedStatuses[order.code];
   if (!nextStatus || nextStatus === order.status) return;
+  if (nextStatus === "cancelled") {
+    cancelTargetOrder.value = order;
+    return;
+  }
   try {
     await updateOrderStatus(order.code, nextStatus);
   } catch {
     selectedStatuses[order.code] = order.status;
+  }
+}
+
+function handleCancelModalClose() {
+  if (cancelTargetOrder.value) {
+    selectedStatuses[cancelTargetOrder.value.code] = cancelTargetOrder.value.status;
+  }
+  cancelTargetOrder.value = null;
+}
+
+async function handleConfirmCancel(cancelReason) {
+  const target = cancelTargetOrder.value;
+  if (!target) return;
+  try {
+    await updateOrderStatus(target.code, "cancelled", { cancelReason });
+    cancelTargetOrder.value = null;
+  } catch {
+    selectedStatuses[target.code] = target.status;
   }
 }
 
@@ -101,7 +128,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="py-4">
+  <AdminLayout
+    title="Quản lý đơn hàng"
+    subtitle="Theo dõi, tìm kiếm, xem chi tiết và cập nhật trạng thái đơn hàng"
+    :pending-orders="orderCountsByStatus.pending || 0"
+  >
+  <div>
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
       <div>
         <h2 class="fw-bold mb-1 d-flex align-items-center gap-2">
@@ -275,28 +307,53 @@ onUnmounted(() => {
                 <span class="badge" :class="getOrderStatusMeta(order.status).badgeClass">
                   {{ getOrderStatusMeta(order.status).label }}
                 </span>
+                <div
+                  v-if="order.status === 'cancelled' && order.cancelReason"
+                  class="text-danger small mt-1"
+                  style="max-width: 200px"
+                >
+                  Lý do: {{ order.cancelReason }}
+                </div>
               </td>
               <td>
-                <div class="input-group input-group-sm">
+                <div v-if="isFinalOrderStatus(order.status)" class="text-muted small fst-italic">
+                  Trạng thái cuối (đã khóa)
+                </div>
+                <div v-else class="input-group input-group-sm">
                   <select
                     v-model="selectedStatuses[order.code]"
                     class="form-select"
                     :disabled="updatingCode === order.code"
                   >
-                    <option v-for="opt in ORDER_STATUS_OPTIONS" :key="opt.value" :value="opt.value">
+                    <option
+                      v-for="opt in getSelectableStatusOptions(order.status)"
+                      :key="opt.value"
+                      :value="opt.value"
+                    >
                       {{ opt.label }}
                     </option>
                   </select>
                   <button
                     type="button"
-                    class="btn btn-primary"
+                    class="btn"
+                    :class="
+                      selectedStatuses[order.code] === 'cancelled'
+                        ? 'btn-danger'
+                        : 'btn-primary'
+                    "
                     :disabled="
                       updatingCode === order.code ||
                       selectedStatuses[order.code] === order.status
                     "
                     @click="handleStatusUpdate(order)"
                   >
-                    {{ updatingCode === order.code ? "Đang lưu..." : "Cập nhật" }}
+                    {{
+                      updatingCode === order.code
+                        ? "Đang lưu..."
+                        : selectedStatuses[order.code] === "cancelled"
+                          ? "Hủy đơn"
+                          : "Cập nhật"
+                    }}
                   </button>
                 </div>
               </td>
@@ -316,5 +373,12 @@ onUnmounted(() => {
     </div>
 
     <OrderDetailModal :order="detailOrder" @close="detailOrder = null" />
+    <CancelOrderModal
+      :order="cancelTargetOrder"
+      :is-submitting="Boolean(cancelTargetOrder && updatingCode === cancelTargetOrder.code)"
+      @close="handleCancelModalClose"
+      @confirm="handleConfirmCancel"
+    />
   </div>
+  </AdminLayout>
 </template>

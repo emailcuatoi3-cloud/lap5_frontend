@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import OrderDetailModal from "../components/OrderDetailModal.vue";
+import CancelOrderModal from "../components/CancelOrderModal.vue";
 import { formatCurrency, useCart } from "../composables/useCart.js";
 import {
   ORDER_STATUS_OPTIONS,
@@ -30,7 +31,15 @@ const {
 
 const activeStatusFilter = ref("all");
 const detailOrder = ref(null);
+const cancelTargetOrder = ref(null);
 const actionNotice = ref("");
+
+const USER_CANCEL_REASONS = [
+  "Đổi ý không mua nữa",
+  "Muốn đổi sản phẩm / số lượng",
+  "Tìm được giá tốt hơn",
+  "Đặt nhầm thông tin giao hàng",
+];
 
 const filteredOrders = computed(() => {
   if (activeStatusFilter.value === "all") return orders.value;
@@ -63,16 +72,17 @@ async function handleViewDetail(order) {
   }
 }
 
-async function handleCancelOrder(order) {
+function handleCancelOrder(order) {
   if (order.status !== "pending") return;
-  const reason = prompt(
-    `Nhập lý do hủy đơn hàng ${order.code} (có thể bỏ trống):`,
-    "Đổi ý không mua nữa"
-  );
-  if (reason === null) return;
+  cancelTargetOrder.value = order;
+}
 
+async function handleConfirmCancel(reason) {
+  const target = cancelTargetOrder.value;
+  if (!target) return;
   try {
-    await cancelOrder(order.code, reason);
+    await cancelOrder(target.code, reason);
+    cancelTargetOrder.value = null;
   } catch {
     // errorMessage xử lý trong useOrders
   }
@@ -217,6 +227,12 @@ onUnmounted(() => {
                     formatCurrency(order.discountAmount)
                   }})
                 </div>
+                <div
+                  v-if="order.status === 'cancelled' && order.cancelReason"
+                  class="text-danger small mt-1"
+                >
+                  Lý do hủy: <strong>{{ order.cancelReason }}</strong>
+                </div>
               </div>
 
               <div class="col-md-5 text-md-end">
@@ -265,6 +281,13 @@ onUnmounted(() => {
     </div>
 
     <OrderDetailModal :order="detailOrder" @close="detailOrder = null" />
+    <CancelOrderModal
+      :order="cancelTargetOrder"
+      :is-submitting="Boolean(cancelTargetOrder && cancellingCode === cancelTargetOrder.code)"
+      :quick-reasons="USER_CANCEL_REASONS"
+      @close="cancelTargetOrder = null"
+      @confirm="handleConfirmCancel"
+    />
   </div>
 </template>
 

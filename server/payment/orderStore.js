@@ -5,6 +5,19 @@ import { incrementPromotionUsage, validatePromotionForOrder } from "../promotion
 
 export const ORDER_STATUSES = ["pending", "paid", "processing", "shipping", "completed", "cancelled"];
 export const PAID_ORDER_STATUSES = new Set(["paid", "processing", "shipping", "completed"]);
+export const ALLOWED_STATUS_TRANSITIONS = Object.freeze({
+    pending: ["paid", "cancelled"],
+    paid: ["processing", "cancelled"],
+    processing: ["shipping", "cancelled"],
+    shipping: ["completed"],
+    completed: [],
+    cancelled: [],
+});
+
+export function getAllowedNextStatuses(currentStatus) {
+    const key = String(currentStatus || "").trim().toLowerCase();
+    return ALLOWED_STATUS_TRANSITIONS[key] || [];
+}
 
 const getOrders = () => db.data.orders || [];
 const getProducts = () => db.data.products || [];
@@ -168,7 +181,7 @@ export function listOrders({ status = "", search = "", userId = "" } = {}) {
         .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
 }
 
-export async function updateOrderStatus(codeOrId, nextStatus, { note } = {}) {
+export async function updateOrderStatus(codeOrId, nextStatus, { note, cancelReason } = {}) {
     const normalizedStatus = String(nextStatus || "").trim().toLowerCase();
     if (!ORDER_STATUSES.includes(normalizedStatus)) {
         return { ok: false, statusCode: 400, error: "Trạng thái đơn hàng không hợp lệ", order: null };
@@ -177,29 +190,64 @@ export async function updateOrderStatus(codeOrId, nextStatus, { note } = {}) {
     const target = String(codeOrId || "").trim();
     const targetUpper = target.toUpperCase();
     const orders = getOrders();
+    const existing = orders.find(
+        (order) => String(order.code || "").toUpperCase() === targetUpper || String(order.id || "") === target,
+    );
+
+    if (!existing) {
+        return { ok: false, statusCode: 404, error: "Không tìm thấy đơn hàng", order: null };
+    }
+
+    const currentStatus = String(existing.status || "pending").trim().toLowerCase();
+    const allowedNext = getAllowedNextStatuses(currentStatus);
+
+    if (allowedNext.length === 0) {
+        return {
+            ok: false,
+            statusCode: 400,
+            error: "Đơn hàng đã ở trạng thái cuối, không thể thay đổi thêm",
+            order: null,
+        };
+    }
+
+    if (!allowedNext.includes(normalizedStatus)) {
+        return {
+            ok: false,
+            statusCode: 400,
+            error: "Chỉ được chuyển trạng thái 1 chiều theo đúng trình tự từng bước",
+            order: null,
+        };
+    }
+
+    const cleanCancelReason = String(cancelReason || "").trim();
+    if (normalizedStatus === "cancelled" && !cleanCancelReason) {
+        return {
+            ok: false,
+            statusCode: 400,
+            error: "Vui lòng nhập lý do hủy đơn hàng",
+            order: null,
+        };
+    }
+
+    const now = new Date().toISOString();
+    const shouldMarkPaid = PAID_ORDER_STATUSES.has(normalizedStatus);
     let updatedOrder = null;
 
     const nextOrders = orders.map((order) => {
-        const matchCode = String(order.code || "").toUpperCase() === targetUpper;
-        const matchId = String(order.id || "") === target;
-        if (!matchCode && !matchId) return order;
+        if (order.id !== existing.id) return order;
 
-        const now = new Date().toISOString();
-        const shouldMarkPaid = PAID_ORDER_STATUSES.has(normalizedStatus);
         updatedOrder = {
             ...order,
             status: normalizedStatus,
             paidAt: shouldMarkPaid ? order.paidAt || now : order.paidAt,
             paidAmount: shouldMarkPaid ? order.paidAmount || order.totalAmount : order.paidAmount,
+            cancelReason: normalizedStatus === "cancelled" ? cleanCancelReason : order.cancelReason || "",
+            cancelledAt: normalizedStatus === "cancelled" ? order.cancelledAt || now : order.cancelledAt || null,
             statusNote: typeof note === "string" ? note.trim() : order.statusNote || "",
             updatedAt: now,
         };
         return updatedOrder;
     });
-
-    if (!updatedOrder) {
-        return { ok: false, statusCode: 404, error: "Không tìm thấy đơn hàng", order: null };
-    }
 
     db.data = { ...db.data, orders: nextOrders };
     await db.write();
@@ -276,12 +324,20 @@ export async function cancelOrderByUser(codeOrId, userId, { isAdmin = false, rea
 
     const now = new Date().toISOString();
     const cleanReason = String(reason || "").trim();
+    if (!cleanReason) {
+        return {
+            ok: false,
+            statusCode: 400,
+            error: "Vui lòng nhập lý do hủy đơn hàng",
+            order: null,
+        };
+    }
     const nextOrders = getOrders().map((o) => {
         if (o.id !== existing.id) return o;
         return {
             ...o,
             status: "cancelled",
-            cancelReason: cleanReason || "Người dùng hủy đơn",
+            cancelReason: cleanReason,
             cancelledAt: now,
             updatedAt: now,
         };
