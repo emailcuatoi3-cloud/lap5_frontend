@@ -8,6 +8,7 @@ import {
     cancelOrderByUser,
     createOrder,
     findOrderByCode,
+    getAllowedNextStatuses,
     listOrders,
     markOrderAsPaid,
     prepareBuyAgainItems,
@@ -252,6 +253,7 @@ export function createPaymentRouter({ fetchImpl } = {}) {
         try {
             const result = await updateOrderStatus(req.params.code, req.body?.status, {
                 note: req.body?.note,
+                cancelReason: req.body?.cancelReason ?? req.body?.reason,
             });
             if (!result.ok) {
                 return fail(res, result.statusCode, result.error);
@@ -262,6 +264,7 @@ export function createPaymentRouter({ fetchImpl } = {}) {
             return ok(res, {
                 ...buildOrderStatusPayload(result.order, config),
                 allowedStatuses: ORDER_STATUSES,
+                allowedNextStatuses: getAllowedNextStatuses(result.order.status),
             });
         } catch (err) {
             return next(err);

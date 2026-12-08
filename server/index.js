@@ -3,6 +3,8 @@ import cors from "cors";
 import { authRouter } from "./auth/routes.js";
 import { requireAuth, requireRole } from "./auth/middleware.js";
 import { paymentRouter } from "./payment/routes.js";
+import { reviewRouter } from "./reviews/routes.js";
+import { adminRouter } from "./admin/routes.js";
 import { cartRouter } from "./cart/routes.js";
 import { promotionRouter } from "./promotions/routes.js";
 import { resourceRouter } from "./resources.js";
@@ -33,6 +35,8 @@ app.use(
 app.use(express.json({ limit: "100kb" }));
 
 app.use("/auth", authRouter);
+app.use("/api/admin", adminRouter);
+app.use("/api", reviewRouter);
 app.use("/api", paymentRouter);
 app.use("/api", cartRouter);
 app.use("/api", promotionRouter);

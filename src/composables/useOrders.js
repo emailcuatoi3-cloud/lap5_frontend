@@ -18,6 +18,30 @@ const STATUS_META_MAP = Object.fromEntries(
   ORDER_STATUS_OPTIONS.map((opt) => [opt.value, opt])
 );
 
+export const ALLOWED_STATUS_TRANSITIONS = Object.freeze({
+  pending: ["paid", "cancelled"],
+  paid: ["processing", "cancelled"],
+  processing: ["shipping", "cancelled"],
+  shipping: ["completed"],
+  completed: [],
+  cancelled: [],
+});
+
+export function getAllowedNextStatuses(currentStatus) {
+  const key = String(currentStatus || "pending").trim().toLowerCase();
+  return ALLOWED_STATUS_TRANSITIONS[key] || [];
+}
+
+export function isFinalOrderStatus(currentStatus) {
+  return getAllowedNextStatuses(currentStatus).length === 0;
+}
+
+export function getSelectableStatusOptions(currentStatus) {
+  const key = String(currentStatus || "pending").trim().toLowerCase();
+  const allowed = new Set([key, ...getAllowedNextStatuses(key)]);
+  return ORDER_STATUS_OPTIONS.filter((opt) => allowed.has(opt.value));
+}
+
 export function getOrderStatusMeta(status) {
   const key = String(status || "pending").trim().toLowerCase();
   return (
@@ -165,15 +189,17 @@ export function useOrders() {
     return data;
   }
 
-  async function updateOrderStatus(code, status, note = "") {
+  async function updateOrderStatus(code, status, options = {}) {
     const cleanCode = String(code || "").trim().toUpperCase();
+    const note = typeof options === "string" ? options : options?.note || "";
+    const cancelReason = typeof options === "object" ? options?.cancelReason || "" : "";
     updatingCode.value = cleanCode;
     errorMessage.value = "";
     successMessage.value = "";
     try {
       const response = await apiService.patch(
         `/api/orders/${encodeURIComponent(cleanCode)}/status`,
-        { status, note }
+        { status, note, cancelReason }
       );
       const updated = response.data?.data;
       if (updated) {

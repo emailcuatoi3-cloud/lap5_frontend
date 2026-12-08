@@ -387,5 +387,19 @@ onMounted(() => {
         </div>
       </div>
     </div>
+
+    <div v-if="isAuthenticated" class="card border-0 shadow-sm mt-4">
+      <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="fw-bold mb-1">Theo dõi đơn hàng &amp; trạng thái</h5>
+          <p class="text-muted small mb-0">
+            Xem lịch sử đơn hàng, thanh toán lại, hủy đơn hoặc mua lại nhanh chóng.
+          </p>
+        </div>
+        <router-link to="/my-orders" class="btn btn-outline-primary btn-sm">
+          Xem đơn hàng của tôi
+        </router-link>
+      </div>
+    </div>
   </div>
 </template>

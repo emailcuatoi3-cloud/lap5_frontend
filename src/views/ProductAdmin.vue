@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from "vue";
 import apiService from "../api/api.js";
 import { formatCurrency } from "../composables/useCart.js";
+import AdminLayout from "../components/AdminLayout.vue";
 
 const products = ref([]);
 const isLoading = ref(false);
@@ -133,7 +134,11 @@ onMounted(fetchProducts);
 </script>
 
 <template>
-  <div class="py-4">
+  <AdminLayout
+    title="Quản lý sản phẩm"
+    subtitle="Thêm, sửa, xóa sản phẩm trong cửa hàng"
+  >
+  <div>
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
       <div>
         <h2 class="fw-bold mb-1">Quản lý sản phẩm</h2>
@@ -335,4 +340,5 @@ onMounted(fetchProducts);
       </div>
     </div>
   </div>
+  </AdminLayout>
 </template>
