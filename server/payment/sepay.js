@@ -10,10 +10,12 @@ const SEPAY_TRANSACTIONS_URL = "https://my.sepay.vn/userapi/transactions/list";
 
 export function getSepayConfig() {
     const orderPrefix = (process.env.SEPAY_ORDER_PREFIX || "ORD").trim().toUpperCase() || "ORD";
+    const bankCode = (process.env.SEPAY_BANK_CODE || "").trim();
+    const bankName = (process.env.SEPAY_BANK_NAME || bankCode).trim();
     return {
-        bankCode: (process.env.SEPAY_BANK_CODE || "MBBank").trim(),
-        bankName: (process.env.SEPAY_BANK_NAME || "MB Bank").trim(),
-        bankBin: (process.env.SEPAY_BANK_BIN || "970422").trim(),
+        bankCode,
+        bankName,
+        bankBin: (process.env.SEPAY_BANK_BIN || "").trim(),
         accountNumber: (process.env.SEPAY_ACCOUNT_NUMBER || "").trim(),
         accountName: (process.env.SEPAY_ACCOUNT_NAME || "").trim(),
         orderPrefix,
@@ -34,6 +36,7 @@ export function getPublicBankInfo(config = getSepayConfig()) {
 }
 
 export function buildSepayQrUrl({ amount, orderCode, config = getSepayConfig() }) {
+    if (!config?.accountNumber || !config?.bankCode) return "";
     const params = new URLSearchParams({
         acc: config.accountNumber,
         bank: config.bankCode,
@@ -41,6 +44,10 @@ export function buildSepayQrUrl({ amount, orderCode, config = getSepayConfig() }
         des: String(orderCode || "").trim(),
     });
     return `https://qr.sepay.vn/img?${params.toString()}`;
+}
+
+export function normalizeBankAccount(value) {
+    return String(value || "").replace(/\s+/g, "").toUpperCase();
 }
 
 function escapeRegex(value) {
@@ -166,14 +173,24 @@ export async function fetchRecentSepayTransactions({
  */
 export function findMatchingSepayTransaction(
     transactions,
-    { orderCode, requiredAmount, orderPrefix = getSepayConfig().orderPrefix },
+    {
+        orderCode,
+        requiredAmount,
+        orderPrefix = getSepayConfig().orderPrefix,
+        accountNumber = getSepayConfig().accountNumber,
+        bankCode = getSepayConfig().bankCode,
+    },
 ) {
     if (!Array.isArray(transactions) || !orderCode) return null;
     const targetCode = String(orderCode).trim().toUpperCase();
     const minAmount = Number(requiredAmount) || 0;
+    const expectedAcc = normalizeBankAccount(accountNumber);
 
     for (const tx of transactions) {
         if (!tx || typeof tx !== "object") continue;
+
+        const txAcc = normalizeBankAccount(tx.account_number ?? tx.accountNumber);
+        if (expectedAcc && txAcc && txAcc !== expectedAcc) continue;
 
         const amountIn = Number(tx.amount_in ?? (tx.transferType === "in" ? tx.transferAmount : 0));
         if (!Number.isFinite(amountIn) || amountIn <= 0 || amountIn < minAmount) continue;
@@ -185,7 +202,7 @@ export function findMatchingSepayTransaction(
                 amount: amountIn,
                 transactionId: tx.id ? String(tx.id) : null,
                 referenceCode: tx.reference_number || tx.referenceCode || null,
-                gateway: tx.bank_brand_name || tx.gateway || "MBBank",
+                gateway: tx.bank_brand_name || tx.gateway || bankCode || "",
                 transferContent: rawContent,
                 transactionDate: tx.transaction_date || tx.transactionDate || null,
             };

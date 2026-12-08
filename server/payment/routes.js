@@ -21,6 +21,7 @@ import {
     findMatchingSepayTransaction,
     getPublicBankInfo,
     getSepayConfig,
+    normalizeBankAccount,
     verifyWebhookAuthorization,
 } from "./sepay.js";
 
@@ -202,6 +203,8 @@ export function createPaymentRouter({ fetchImpl } = {}) {
                             orderCode,
                             requiredAmount: order.totalAmount,
                             orderPrefix: config.orderPrefix,
+                            accountNumber: config.accountNumber,
+                            bankCode: config.bankCode,
                         });
                         if (!matched) return { checked: true, matched: null, error: null };
 
@@ -354,6 +357,16 @@ export function createPaymentRouter({ fetchImpl } = {}) {
                 });
             }
 
+            const expectedAcc = normalizeBankAccount(config.accountNumber);
+            const webhookAcc = normalizeBankAccount(payload.accountNumber ?? payload.account_number);
+            if (expectedAcc && webhookAcc && webhookAcc !== expectedAcc) {
+                return res.status(200).json({
+                    success: true,
+                    ignored: true,
+                    reason: "Giao dịch không thuộc số tài khoản ngân hàng cấu hình trong .env",
+                });
+            }
+
             const orderCode = extractOrderCode(payload.content, config.orderPrefix);
             if (!orderCode) {
                 return res.status(200).json({
@@ -368,7 +381,7 @@ export function createPaymentRouter({ fetchImpl } = {}) {
                 return fail(res, 404, `Không tìm thấy đơn hàng ${orderCode}`);
             }
 
-            if (order.status === "paid") {
+            if (PAID_ORDER_STATUSES.has(order.status)) {
                 return res.status(200).json({ success: true, alreadyPaid: true });
             }
 
