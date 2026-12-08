@@ -385,6 +385,37 @@
       "createdAt": "2026-12-05T08:03:33.021Z",
       "updatedAt": "2026-12-08T07:51:51.280Z",
       "statusNote": ""
+    },
+    {
+      "id": "25b31802-feb9-4c14-8940-242e38c11996",
+      "code": "ORD261208374AA5",
+      "userId": "dcfcad0a-a0ad-4304-a281-3248894a5344",
+      "customerName": "Admin",
+      "customerEmail": "admin@example.com",
+      "items": [
+        {
+          "id": "2nMG5H5-CNg",
+          "ten": "iphone",
+          "gia": 2000,
+          "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
+          "quantity": 1,
+          "subtotal": 2000
+        }
+      ],
+      "subtotalAmount": 2000,
+      "promoCode": null,
+      "discountAmount": 0,
+      "totalAmount": 2000,
+      "status": "pending",
+      "paymentMethod": "sepay_vietqr",
+      "paidAmount": 0,
+      "transactionId": null,
+      "referenceCode": null,
+      "gateway": null,
+      "transferContent": null,
+      "paidAt": null,
+      "createdAt": "2026-12-08T08:20:05.967Z",
+      "updatedAt": "2026-12-08T08:20:05.967Z"
     }
   ],
   "carts": [
@@ -407,6 +438,21 @@
       "userId": "56663a20-228f-4c8a-896b-dc683fb9fe2b",
       "items": [],
       "updatedAt": "2026-12-05T08:08:03.192Z"
+    },
+    {
+      "userId": "dcfcad0a-a0ad-4304-a281-3248894a5344",
+      "items": [
+        {
+          "id": "2nMG5H5-CNg",
+          "ten": "iphone",
+          "danh_muc": "",
+          "gia": 2000,
+          "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
+          "ton_kho": 100,
+          "quantity": 1
+        }
+      ],
+      "updatedAt": "2026-12-08T08:20:03.581Z"
     }
   ],
   "promotions": [
