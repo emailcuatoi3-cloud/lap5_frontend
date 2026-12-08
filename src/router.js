@@ -8,15 +8,19 @@ import ForgotPassword from './views/ForgotPassword.vue'
 import Cart from './views/Cart.vue'
 import ProductAdmin from './views/ProductAdmin.vue'
 import Payment from './views/Payment.vue'
+import ProductReview from './views/ProductReview.vue'
+import AdminDashboard from './views/AdminDashboard.vue'
 import { useAuth } from './composables/useAuth.js'
 
 // Định nghĩa các routes
 const routes = [
   { path: '/', component: Home },
   { path: '/collection', component: Collection },
+  { path: '/reviews', component: ProductReview },
   { path: '/product/:id', component: ProductDetail },
   { path: '/cart', component: Cart },
   { path: '/products-manage', component: ProductAdmin },
+  { path: '/admin/stats', component: AdminDashboard, meta: { requiresAuth: true, roles: ['admin'] } },
   { path: '/payment/:code', component: Payment, meta: { requiresAuth: true } },
   { path: '/login', component: Login, meta: { guestOnly: true } },
   { path: '/register', component: Register, meta: { guestOnly: true } },
@@ -30,11 +34,14 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user } = useAuth()
   if (to.meta.requiresAuth && !isAuthenticated.value) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
   if (to.meta.guestOnly && isAuthenticated.value) {
+    return '/'
+  }
+  if (to.meta.roles && !to.meta.roles.includes(user.value?.role)) {
     return '/'
   }
 })

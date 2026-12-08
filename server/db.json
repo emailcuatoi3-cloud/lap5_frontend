@@ -32,6 +32,22 @@
       "passwordHash": "$2b$10$sONLYt95QD1MfVlLjjmG0OszSMDq485xX/gfD59V1plxLKK0pgnXi",
       "role": "user",
       "createdAt": "2026-11-28T08:46:31.175Z"
+    },
+    {
+      "id": "e04b5c69-894d-4eeb-aeff-b54f63bc322c",
+      "email": "admin@example.com",
+      "name": "Admin",
+      "role": "admin",
+      "passwordHash": "$2b$10$r1Ona/PY2Ca0jxfd2AvJ7OBbTO5t/6v7aZ.JVN7iZx8Aaov54QopC",
+      "createdAt": "2026-12-08T07:42:05.009Z"
+    },
+    {
+      "id": "2f1ce5b7-3710-4ef1-b985-4fc8f5114f58",
+      "email": "user@example.com",
+      "name": "Nguyễn Văn A",
+      "role": "user",
+      "passwordHash": "$2b$10$ZvDH7fw8BjNkfKhlt2M1xeuopo7gn7XT8vB5F3SYNMC43ihDsN0dS",
+      "createdAt": "2026-12-08T07:42:05.010Z"
     }
   ],
   "passwordResetOtps": [
@@ -393,14 +409,6 @@
       "ton_kho": 100
     },
     {
-      "id": "3dp2dM_8hfU",
-      "ten": "iphone",
-      "mo_ta": "iPhone Duo gây ấn tượng với thiết kế màn hình gập độc đáo, mang đến không gian hiển thị rộng rãi khi mở máy. Với bộ hình nền được thiết kế phù hợp cho từng màn hình, người dùng có thể tạo diện mạo mới mẻ và đồng nhất cho thiết bị.",
-      "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
-      "gia": 2000,
-      "ton_kho": 100
-    },
-    {
       "id": "2nMG5H5-CNg",
       "ten": "iphone",
       "mo_ta": "iPhone Duo gây ấn tượng với thiết kế màn hình gập độc đáo, mang đến không gian hiển thị rộng rãi khi mở máy. Với bộ hình nền được thiết kế phù hợp cho từng màn hình, người dùng có thể tạo diện mạo mới mẻ và đồng nhất cho thiết bị.",
@@ -415,6 +423,51 @@
       "hinh_anh": "https://picsum.photos/400/400?random=9",
       "gia": 3000,
       "ton_kho": 500
+    }
+  ],
+  "reviews": [
+    {
+      "id": "rev-seed-1",
+      "productId": "SP002",
+      "productName": "Tai Nghe Bluetooth Không Dây Pro",
+      "author": "Nguyễn Minh Khoa",
+      "rating": 5,
+      "tags": [
+        "Chất lượng tốt",
+        "Thiết kế đẹp",
+        "Đáng tiền"
+      ],
+      "title": "Chất âm vượt mong đợi trong tầm giá",
+      "comment": "Chống ồn chủ động cực kỳ ấn tượng khi ngồi làm việc ở quán cà phê. Đeo liên tục 3 tiếng vẫn êm tai.",
+      "createdAt": "2026-12-03T08:30:00.000Z"
+    },
+    {
+      "id": "rev-seed-2",
+      "productId": "SP001",
+      "productName": "Điện Thoại Thông Minh X1",
+      "author": "Trần Thảo Vy",
+      "rating": 4,
+      "tags": [
+        "Thiết kế đẹp",
+        "Giao hàng nhanh"
+      ],
+      "title": "Màn hình sắc nét, giao hàng rất nhanh",
+      "comment": "Màn hình OLED đẹp, cầm chắc tay. Hộp đóng gói kỹ, giao đúng hẹn.",
+      "createdAt": "2026-12-05T14:15:00.000Z"
+    },
+    {
+      "id": "rev-seed-3",
+      "productId": "SP003",
+      "productName": "Balo Du Lịch Chống Nước",
+      "author": "Lê Hoàng Nam",
+      "rating": 5,
+      "tags": [
+        "Đúng mô tả",
+        "Đóng gói cẩn thận"
+      ],
+      "title": "Rộng rãi, chống nước tốt",
+      "comment": "Đựng vừa laptop 15.6 inch cùng nhiều đồ dùng cá nhân, đi mưa nhỏ không bị ướt bên trong.",
+      "createdAt": "2026-12-07T09:20:00.000Z"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"

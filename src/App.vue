@@ -57,7 +57,15 @@ const chageEmail = (event) => {
       <div class="navbar-nav me-auto gap-2 flex-row">
         <router-link class="nav-link" to="/">Home</router-link>
         <router-link class="nav-link" to="/collection">Collection</router-link>
+        <router-link class="nav-link" to="/reviews">Đánh giá</router-link>
         <router-link class="nav-link" to="/products-manage">Quản lý SP</router-link>
+        <router-link
+          v-if="user?.role === 'admin'"
+          class="nav-link fw-semibold text-primary"
+          to="/admin/stats"
+        >
+          Thống kê Admin
+        </router-link>
         <router-link class="nav-link d-flex align-items-center gap-1" to="/cart">
           <span>Giỏ hàng</span>
           <span v-if="totalItems > 0" class="badge rounded-pill bg-primary">
@@ -76,7 +84,7 @@ const chageEmail = (event) => {
         </template>
         <div v-else class="d-flex align-items-center gap-2">
           <router-link class="btn btn-outline-primary btn-sm" to="/login">
-            Login
+            Đăng nhập
           </router-link>
           <router-link class="btn btn-primary btn-sm" to="/register">
             Đăng ký

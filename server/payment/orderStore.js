@@ -153,3 +153,46 @@ export async function markOrderAsPaid(
 
     return { found: true, alreadyPaid, order: updatedOrder };
 }
+
+const VALID_ORDER_STATUSES = new Set(["pending", "paid", "cancelled", "failed"]);
+
+export async function updateOrderStatus(code, status, meta = {}) {
+    const normalizedStatus = String(status || "").trim().toLowerCase();
+    if (!VALID_ORDER_STATUSES.has(normalizedStatus)) {
+        return { found: false, invalidStatus: true, order: null };
+    }
+
+    if (normalizedStatus === "paid") {
+        return markOrderAsPaid(code, meta);
+    }
+
+    const normalized = String(code || "").trim().toUpperCase();
+    const orders = getOrders();
+    let updatedOrder = null;
+
+    const nextOrders = orders.map((order) => {
+        if (String(order.code || "").toUpperCase() !== normalized) return order;
+        const now = new Date().toISOString();
+        updatedOrder = {
+            ...order,
+            status: normalizedStatus,
+            updatedAt: now,
+        };
+        return updatedOrder;
+    });
+
+    if (!updatedOrder) {
+        return { found: false, invalidStatus: false, order: null };
+    }
+
+    db.data = { ...db.data, orders: nextOrders };
+    await db.write();
+    return { found: true, invalidStatus: false, order: updatedOrder };
+}
+
+export function listOrdersByUser(userId) {
+    if (!userId) return [];
+    return getOrders()
+        .filter((o) => o.userId === userId)
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+}

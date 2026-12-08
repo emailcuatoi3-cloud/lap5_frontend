@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../auth/middleware.js";
 import { findUserById } from "../auth/userStore.js";
-import { createOrder, findOrderByCode, markOrderAsPaid } from "./orderStore.js";
+import { createOrder, findOrderByCode, listOrdersByUser, markOrderAsPaid, updateOrderStatus } from "./orderStore.js";
 import {
     buildSepayQrUrl,
     extractOrderCode,
@@ -39,6 +39,19 @@ function buildOrderStatusPayload(order, config, extra = {}) {
 export function createPaymentRouter({ fetchImpl } = {}) {
     const router = Router();
     const inFlightFallbackChecks = new Map();
+
+    // GET /api/orders -> Lấy danh sách đơn hàng của người dùng hiện tại
+    router.get("/orders", requireAuth, async (req, res, next) => {
+        try {
+            const config = getSepayConfig();
+            const orders = listOrdersByUser(req.user.sub).map((order) =>
+                buildOrderStatusPayload(order, config, { source: "database" })
+            );
+            return ok(res, orders);
+        } catch (err) {
+            return next(err);
+        }
+    });
 
     // POST /api/orders -> Tạo đơn hàng mới từ giỏ hàng để lấy mã đơn ORD... và VietQR động
     router.post("/orders", requireAuth, async (req, res, next) => {
@@ -135,6 +148,34 @@ export function createPaymentRouter({ fetchImpl } = {}) {
                     fallbackError,
                 }),
             );
+        } catch (err) {
+            return next(err);
+        }
+    });
+
+    // PATCH /api/orders/:code/status -> Cập nhật trạng thái đơn hàng qua API
+    router.patch("/orders/:code/status", requireAuth, async (req, res, next) => {
+        try {
+            const config = getSepayConfig();
+            const orderCode = String(req.params.code || "").trim().toUpperCase();
+            const { status, paidAmount, transactionId, referenceCode, gateway, transferContent } = req.body || {};
+
+            const result = await updateOrderStatus(orderCode, status, {
+                paidAmount,
+                transactionId,
+                referenceCode,
+                gateway,
+                transferContent,
+            });
+
+            if (result.invalidStatus) {
+                return fail(res, 400, "Trạng thái đơn hàng không hợp lệ (pending, paid, cancelled, failed)");
+            }
+            if (!result.found) {
+                return fail(res, 404, "Không tìm thấy đơn hàng");
+            }
+
+            return ok(res, buildOrderStatusPayload(result.order, config, { source: "api_update" }));
         } catch (err) {
             return next(err);
         }

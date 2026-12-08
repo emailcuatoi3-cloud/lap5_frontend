@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from "vue";
+import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import apiService from "../api/api.js";
@@ -34,7 +34,7 @@ const router = useRouter();
 const cartStore = useCartStore();
 const { items, totalItems, totalPrice } = storeToRefs(cartStore);
 const { addToCart, updateQuantity, removeFromCart, clearCart } = cartStore;
-const { isAuthenticated } = useAuth();
+const { isAuthenticated, logout } = useAuth();
 
 const orderMessage = ref("");
 const checkoutError = ref("");
@@ -96,6 +96,7 @@ const handleCheckout = async () => {
     await router.push(`/payment/${createdCode}`);
   } catch (err) {
     if (err?.response?.status === 401) {
+      logout();
       await router.push({ path: "/login", query: { redirect: "/cart" } });
       return;
     }
@@ -107,6 +108,56 @@ const handleCheckout = async () => {
     isSubmitting.value = false;
   }
 };
+
+const orders = ref([]);
+const isLoadingOrders = ref(false);
+const updatingOrderCode = ref("");
+
+const ORDER_STATUS_META = {
+  pending: { label: "Chờ thanh toán", badge: "bg-warning text-dark" },
+  paid: { label: "Đã thanh toán", badge: "bg-success" },
+  cancelled: { label: "Đã hủy", badge: "bg-secondary" },
+  failed: { label: "Thất bại", badge: "bg-danger" },
+};
+
+const getStatusMeta = (status) =>
+  ORDER_STATUS_META[status] || { label: status || "Không rõ", badge: "bg-light text-dark" };
+
+const fetchOrders = async () => {
+  if (!isAuthenticated.value) {
+    orders.value = [];
+    return;
+  }
+  isLoadingOrders.value = true;
+  try {
+    const res = await apiService.get("/api/orders");
+    orders.value = Array.isArray(res.data?.data) ? res.data.data : [];
+  } catch {
+    orders.value = [];
+  } finally {
+    isLoadingOrders.value = false;
+  }
+};
+
+const handleCancelOrder = async (code) => {
+  if (!confirm(`Bạn có chắc muốn hủy đơn hàng ${code}?`)) return;
+  updatingOrderCode.value = code;
+  try {
+    const res = await apiService.patch(`/api/orders/${encodeURIComponent(code)}/status`, {
+      status: "cancelled",
+    });
+    const updated = res.data?.data;
+    if (updated) {
+      orders.value = orders.value.map((o) => (o.code === code ? updated : o));
+    }
+  } catch (err) {
+    alert(err?.response?.data?.error || "Không thể cập nhật trạng thái đơn hàng");
+  } finally {
+    updatingOrderCode.value = "";
+  }
+};
+
+onMounted(fetchOrders);
 </script>
 
 <template>
@@ -289,6 +340,81 @@ const handleCheckout = async () => {
               Tiếp tục mua sắm
             </router-link>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="isAuthenticated" class="card border-0 shadow-sm mt-4">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold mb-0">Đơn hàng & Trạng thái</h5>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            :disabled="isLoadingOrders"
+            @click="fetchOrders"
+          >
+            {{ isLoadingOrders ? "Đang tải..." : "Làm mới" }}
+          </button>
+        </div>
+
+        <div v-if="isLoadingOrders" class="text-muted py-3 text-center">
+          Đang tải danh sách đơn hàng...
+        </div>
+        <div v-else-if="orders.length === 0" class="text-muted py-3 text-center">
+          Bạn chưa có đơn hàng nào.
+        </div>
+        <div v-else class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Mã đơn</th>
+                <th>Tổng tiền</th>
+                <th>Trạng thái</th>
+                <th>Ngày tạo</th>
+                <th class="text-end">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="ord in orders" :key="ord.code">
+                <td class="fw-semibold">{{ ord.code }}</td>
+                <td class="text-primary fw-semibold">{{ formatCurrency(ord.totalAmount) }}</td>
+                <td>
+                  <span class="badge" :class="getStatusMeta(ord.status).badge">
+                    {{ getStatusMeta(ord.status).label }}
+                  </span>
+                </td>
+                <td class="text-muted small">
+                  {{ ord.createdAt ? new Date(ord.createdAt).toLocaleString("vi-VN") : "-" }}
+                </td>
+                <td class="text-end">
+                  <div class="btn-group btn-group-sm" v-if="ord.status === 'pending'">
+                    <router-link
+                      :to="`/payment/${ord.code}`"
+                      class="btn btn-outline-primary"
+                    >
+                      Thanh toán
+                    </router-link>
+                    <button
+                      type="button"
+                      class="btn btn-outline-danger"
+                      :disabled="updatingOrderCode === ord.code"
+                      @click="handleCancelOrder(ord.code)"
+                    >
+                      {{ updatingOrderCode === ord.code ? "Đang hủy..." : "Hủy đơn" }}
+                    </button>
+                  </div>
+                  <router-link
+                    v-else
+                    :to="`/payment/${ord.code}`"
+                    class="btn btn-sm btn-outline-secondary"
+                  >
+                    Chi tiết
+                  </router-link>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
