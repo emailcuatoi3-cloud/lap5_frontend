@@ -406,16 +406,16 @@
       "promoCode": null,
       "discountAmount": 0,
       "totalAmount": 2000,
-      "status": "pending",
+      "status": "paid",
       "paymentMethod": "sepay_vietqr",
-      "paidAmount": 0,
-      "transactionId": null,
-      "referenceCode": null,
-      "gateway": null,
-      "transferContent": null,
-      "paidAt": null,
+      "paidAmount": 2000,
+      "transactionId": "105882754",
+      "referenceCode": "663V403263429321",
+      "gateway": "TPBank",
+      "transferContent": "ORD261208374AA5",
+      "paidAt": "2026-12-08T08:29:08.537Z",
       "createdAt": "2026-12-08T08:20:05.967Z",
-      "updatedAt": "2026-12-08T08:20:05.967Z"
+      "updatedAt": "2026-12-08T08:29:08.537Z"
     }
   ],
   "carts": [
@@ -441,18 +441,8 @@
     },
     {
       "userId": "dcfcad0a-a0ad-4304-a281-3248894a5344",
-      "items": [
-        {
-          "id": "2nMG5H5-CNg",
-          "ten": "iphone",
-          "danh_muc": "",
-          "gia": 2000,
-          "hinh_anh": "https://cdn-media.sforum.vn/storage/app/media/nhuy/hinh-nen-iphone-duo-hinh-1.jpg",
-          "ton_kho": 100,
-          "quantity": 1
-        }
-      ],
-      "updatedAt": "2026-12-08T08:20:03.581Z"
+      "items": [],
+      "updatedAt": "2026-12-08T08:29:08.601Z"
     }
   ],
   "promotions": [
