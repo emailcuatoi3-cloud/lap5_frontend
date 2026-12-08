@@ -310,20 +310,82 @@ test("GET /api/orders & PATCH /api/orders/:code/status: liệt kê và cập nh�
     });
     assert.equal(invalidPatch.status, 400);
 
-    const patchShipping = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+    // Nhảy cóc từ pending -> shipping bị chặn (chỉ được đi 1 chiều từng bước)
+    const skipStepRes = await fetch(`${baseUrl}/api/orders/${code}/status`, {
         method: "PATCH",
         headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${adminToken}`,
         },
-        body: JSON.stringify({ status: "shipping", note: "Đang giao nhanh" }),
+        body: JSON.stringify({ status: "shipping" }),
     });
-    const shippingJson = await patchShipping.json();
-    assert.equal(patchShipping.status, 200);
-    assert.equal(shippingJson.data.status, "shipping");
-    assert.equal(shippingJson.data.confirmed, true);
-    assert.equal(shippingJson.data.statusNote, "Đang giao nhanh");
+    assert.equal(skipStepRes.status, 400);
+
+    // Đi từng bước hợp lệ: pending -> paid -> processing -> shipping
+    for (const step of [
+        { status: "paid" },
+        { status: "processing" },
+        { status: "shipping", note: "Đang giao nhanh" },
+    ]) {
+        const res = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${adminToken}`,
+            },
+            body: JSON.stringify(step),
+        });
+        const json = await res.json();
+        assert.equal(res.status, 200);
+        assert.equal(json.data.status, step.status);
+    }
+
     assert.equal(db.data.orders[0].status, "shipping");
+    assert.equal(db.data.orders[0].statusNote, "Đang giao nhanh");
+
+    // Đi ngược shipping -> processing bị chặn 400
+    const backwardRes = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: "processing" }),
+    });
+    assert.equal(backwardRes.status, 400);
+
+    // Không cho hủy khi đang giao hàng (shipping)
+    const cancelShippingRes = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: "cancelled", cancelReason: "Không giao được" }),
+    });
+    assert.equal(cancelShippingRes.status, 400);
+
+    // Hoàn thành đơn hàng: shipping -> completed
+    const completedRes = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: "completed" }),
+    });
+    assert.equal(completedRes.status, 200);
+
+    // Đã hoàn thành thì không thể đổi sang trạng thái khác
+    const afterCompletedRes = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: "cancelled", cancelReason: "Thử hủy" }),
+    });
+    assert.equal(afterCompletedRes.status, 400);
 
     const statusCheck = await fetch(`${baseUrl}/api/orders/${code}/status`);
     const statusCheckJson = await statusCheck.json();
@@ -332,11 +394,64 @@ test("GET /api/orders & PATCH /api/orders/:code/status: liệt kê và cập nh�
     assert.equal(statusCheckJson.data.source, "database");
 });
 
+test("PATCH /api/orders/:code/status: Admin hủy đơn bắt buộc có lý do và khóa trạng thái sau khi hủy", async () => {
+    const { json: created } = await createSampleOrder(1);
+    const code = created.data.code;
+
+    // Thiếu lý do -> 400
+    const missingReasonRes = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: "cancelled", cancelReason: "   " }),
+    });
+    assert.equal(missingReasonRes.status, 400);
+
+    // Có lý do -> 200 và lưu cancelReason + cancelledAt
+    const cancelOkRes = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: "cancelled", cancelReason: "Hết hàng trong kho" }),
+    });
+    const cancelOkJson = await cancelOkRes.json();
+    assert.equal(cancelOkRes.status, 200);
+    assert.equal(cancelOkJson.data.status, "cancelled");
+    assert.equal(cancelOkJson.data.cancelReason, "Hết hàng trong kho");
+    assert.ok(cancelOkJson.data.cancelledAt);
+
+    // Đã hủy không thể chuyển lại sang paid
+    const reopenRes = await fetch(`${baseUrl}/api/orders/${code}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: "paid" }),
+    });
+    assert.equal(reopenRes.status, 400);
+});
+
 test("POST /api/orders/:code/cancel & buy-again: User hủy đơn pending và mua lại vào giỏ hàng", async () => {
     const { json: created } = await createSampleOrder(2);
     const code = created.data.code;
 
-    // Hủy đơn pending -> thành công
+    // Hủy đơn thiếu lý do -> 400
+    const missingReason = await fetch(`${baseUrl}/api/orders/${code}/cancel`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${userToken}`,
+        },
+        body: JSON.stringify({ reason: "   " }),
+    });
+    assert.equal(missingReason.status, 400);
+
+    // Hủy đơn pending có lý do -> thành công
     const cancelRes = await fetch(`${baseUrl}/api/orders/${code}/cancel`, {
         method: "POST",
         headers: {
@@ -348,6 +463,7 @@ test("POST /api/orders/:code/cancel & buy-again: User hủy đơn pending và mu
     const cancelJson = await cancelRes.json();
     assert.equal(cancelRes.status, 200);
     assert.equal(cancelJson.data.status, "cancelled");
+    assert.equal(cancelJson.data.cancelReason, "Đổi ý");
 
     // Hủy lại đơn đã hủy -> 400
     const cancelAgain = await fetch(`${baseUrl}/api/orders/${code}/cancel`, {

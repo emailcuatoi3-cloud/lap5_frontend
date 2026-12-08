@@ -12,18 +12,32 @@ export function createAdminRouter() {
 
     router.use(requireAuth, requireRole("admin"));
 
-    // GET /api/admin/stats?range=7d|30d|1y|all
+    // GET /api/admin/stats?preset=30d|7d|today|month|last_month|year|all|custom&from=...&to=...&productId=...&status=...
     router.get("/stats", (req, res, next) => {
         try {
-            const range = typeof req.query.range === "string" ? req.query.range : "7d";
-            const stats = computeAdminStats({
+            const preset = typeof req.query.preset === "string" ? req.query.preset : "";
+            const range = typeof req.query.range === "string" ? req.query.range : "";
+            const from = typeof req.query.from === "string" ? req.query.from : "";
+            const to = typeof req.query.to === "string" ? req.query.to : "";
+            const productId = typeof req.query.productId === "string" ? req.query.productId : "";
+            const status = typeof req.query.status === "string" ? req.query.status : "all";
+
+            const result = computeAdminStats({
                 orders: db.data.orders || [],
                 users: db.data.users || [],
                 products: db.data.products || [],
                 reviews: db.data.reviews || [],
+                preset,
                 range,
+                from,
+                to,
+                productId,
+                status,
             });
-            return ok(res, stats);
+            if (!result.ok) {
+                return fail(res, 400, result.error);
+            }
+            return ok(res, result.data);
         } catch (err) {
             return next(err);
         }
@@ -45,8 +59,8 @@ export function createAdminRouter() {
     router.patch("/orders/:code/status", async (req, res, next) => {
         try {
             const orderCode = String(req.params.code || "").trim().toUpperCase();
-            const { status } = req.body || {};
-            const result = await updateOrderStatus(orderCode, status);
+            const { status, note } = req.body || {};
+            const result = await updateOrderStatus(orderCode, status, { note });
             if (!result.ok) {
                 return fail(res, result.statusCode || 400, result.error || "Không thể cập nhật trạng thái đơn hàng");
             }

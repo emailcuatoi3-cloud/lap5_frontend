@@ -1,12 +1,14 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import ListProduct from './components/ProductList.vue';
 import ProductListAPI from './components/ProductListAPI.vue';
 import { useAuth } from './composables/useAuth.js';
 import { useCart } from './composables/useCart.js';
 
 const router = useRouter();
+const route = useRoute();
+const isStandaloneLayout = computed(() => Boolean(route.meta.standaloneLayout));
 const { user, isAuthenticated, isAdmin, logout, fetchMe } = useAuth();
 const { totalItems } = useCart();
 
@@ -50,39 +52,40 @@ const chageEmail = (event) => {
 </script>
 
 <template>
-  <div class="container">
+  <router-view v-if="isStandaloneLayout"></router-view>
+  <div v-else class="container">
     <nav class="navbar navbar-expand-lg navbar-light bg-light rounded px-3 my-3">
       <div class="navbar-nav me-auto gap-2 flex-row flex-wrap">
         <router-link class="nav-link" to="/">Home</router-link>
         <router-link class="nav-link" to="/collection">Collection</router-link>
         <router-link class="nav-link" to="/reviews">Đánh giá</router-link>
-        <router-link class="nav-link" to="/products-manage">Quản lý SP</router-link>
         <router-link v-if="isAuthenticated" class="nav-link" to="/my-orders">
           Đơn hàng của tôi
-        </router-link>
-        <router-link v-if="isAdmin" class="nav-link" to="/orders">
-          Quản lý đơn hàng
         </router-link>
         <router-link v-if="isAdmin" class="nav-link" to="/promotions-manage">
           Khuyến mãi
         </router-link>
+      </div>
+      <div class="d-flex align-items-center gap-2">
         <router-link
-          v-if="isAdmin"
-          class="nav-link fw-semibold text-primary"
-          to="/admin/stats"
+          to="/cart"
+          class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
         >
-          Thống kê Admin
-        </router-link>
-        <router-link class="nav-link d-flex align-items-center gap-1" to="/cart">
+          <span>🛒</span>
           <span>Giỏ hàng</span>
           <span v-if="totalItems > 0" class="badge rounded-pill bg-primary">
             {{ totalItems }}
           </span>
         </router-link>
-      </div>
-      <div class="d-flex align-items-center gap-3">
         <template v-if="isAuthenticated">
-          <span class="text-secondary small">
+          <router-link
+            v-if="isAdmin"
+            to="/admin/stats"
+            class="btn btn-dark btn-sm text-nowrap"
+          >
+            Quản trị
+          </router-link>
+          <span class="text-secondary small ms-1">
             Xin chào, <strong>{{ user?.name || user?.email }}</strong>
           </span>
           <button type="button" class="btn btn-outline-danger btn-sm w-auto" @click="handleLogout">
