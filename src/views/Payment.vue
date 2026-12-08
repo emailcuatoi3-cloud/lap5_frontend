@@ -31,8 +31,9 @@ const isPaid = computed(() => Boolean(order.value?.confirmed || order.value?.sta
 
 const qrImageUrl = computed(() => {
   if (order.value?.qrUrl) return order.value.qrUrl;
-  const acc = order.value?.bankInfo?.accountNumber || "0898383246";
-  const bank = order.value?.bankInfo?.bankCode || "MBBank";
+  const acc = order.value?.bankInfo?.accountNumber || "";
+  const bank = order.value?.bankInfo?.bankCode || "";
+  if (!acc || !bank) return "";
   const amount = Math.round(Number(order.value?.totalAmount) || 0);
   const des = order.value?.code || orderCode.value;
   return `https://qr.sepay.vn/img?acc=${encodeURIComponent(acc)}&bank=${encodeURIComponent(bank)}&amount=${amount}&des=${encodeURIComponent(des)}`;
@@ -252,13 +253,16 @@ onUnmounted(() => {
               Mở ứng dụng ngân hàng bất kỳ và quét mã bên dưới
             </p>
 
-            <div class="border rounded-3 p-3 bg-white d-inline-block mb-3">
+            <div v-if="qrImageUrl" class="border rounded-3 p-3 bg-white d-inline-block mb-3">
               <img
                 :src="qrImageUrl"
                 :alt="`Mã VietQR thanh toán đơn ${order.code}`"
                 class="img-fluid"
                 style="max-width: 280px"
               />
+            </div>
+            <div v-else class="alert alert-warning small text-start mb-3">
+              Chưa cấu hình đầy đủ thông tin tài khoản SePay trong <code>server/.env</code>.
             </div>
 
             <button
@@ -294,22 +298,25 @@ onUnmounted(() => {
               <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
                 <span class="text-muted">Ngân hàng</span>
                 <span class="fw-semibold">
-                  {{ order.bankInfo?.bankName || "MB Bank" }}
-                  (BIN: {{ order.bankInfo?.bankBin || "970422" }})
+                  {{ order.bankInfo?.bankName || order.bankInfo?.bankCode || "Chưa cấu hình" }}
+                  <template v-if="order.bankInfo?.bankBin">
+                    (BIN: {{ order.bankInfo.bankBin }})
+                  </template>
                 </span>
               </div>
               <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
                 <span class="text-muted">Chủ tài khoản</span>
-                <span class="fw-semibold">{{ order.bankInfo?.accountName || "MA MINH HOAN" }}</span>
+                <span class="fw-semibold">{{ order.bankInfo?.accountName || "Chưa cấu hình" }}</span>
               </div>
               <div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
                 <span class="text-muted">Số tài khoản</span>
                 <div class="d-flex align-items-center gap-2">
-                  <span class="fw-bold fs-6">{{ order.bankInfo?.accountNumber || "0898383246" }}</span>
+                  <span class="fw-bold fs-6">{{ order.bankInfo?.accountNumber || "Chưa cấu hình" }}</span>
                   <button
                     type="button"
                     class="btn btn-sm btn-outline-secondary py-0 px-2"
-                    @click="copyText('acc', order.bankInfo?.accountNumber || '0898383246')"
+                    :disabled="!order.bankInfo?.accountNumber"
+                    @click="copyText('acc', order.bankInfo?.accountNumber)"
                   >
                     {{ copiedField === "acc" ? "Đã chép" : "Sao chép" }}
                   </button>

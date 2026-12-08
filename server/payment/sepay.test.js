@@ -23,7 +23,7 @@ process.env.SEPAY_API_TOKEN = "TEST_API_TOKEN_123456";
 const { db } = await import("../db.js");
 const { createToken } = await import("../auth/jwt.js");
 const { createPaymentRouter } = await import("./routes.js");
-const { extractOrderCode, buildSepayQrUrl } = await import("./sepay.js");
+const { extractOrderCode, buildSepayQrUrl, getSepayConfig, findMatchingSepayTransaction } = await import("./sepay.js");
 const { resourceRouter } = await import("../resources.js");
 
 let mockSepayTransactions = [];
@@ -486,4 +486,93 @@ test("POST /api/orders/:code/cancel & buy-again: User hủy đơn pending và mu
 test("resourceRouter: không public collection orders", async () => {
     const res = await fetch(`${baseUrl}/orders`);
     assert.equal(res.status, 404);
+});
+
+test("SePay theo .env: không hardcode MBBank, lọc đúng accountNumber ở fallback & webhook", async () => {
+    const saved = {
+        SEPAY_BANK_CODE: process.env.SEPAY_BANK_CODE,
+        SEPAY_BANK_NAME: process.env.SEPAY_BANK_NAME,
+        SEPAY_BANK_BIN: process.env.SEPAY_BANK_BIN,
+        SEPAY_ACCOUNT_NUMBER: process.env.SEPAY_ACCOUNT_NUMBER,
+        SEPAY_ACCOUNT_NAME: process.env.SEPAY_ACCOUNT_NAME,
+    };
+
+    try {
+        // Khi xóa biến ngân hàng trong .env, không tự fallback sang MBBank/970422 và không sinh QR lỗi
+        delete process.env.SEPAY_BANK_CODE;
+        delete process.env.SEPAY_BANK_NAME;
+        delete process.env.SEPAY_BANK_BIN;
+        delete process.env.SEPAY_ACCOUNT_NUMBER;
+        delete process.env.SEPAY_ACCOUNT_NAME;
+
+        const emptyCfg = getSepayConfig();
+        assert.equal(emptyCfg.bankCode, "");
+        assert.equal(emptyCfg.bankName, "");
+        assert.equal(emptyCfg.bankBin, "");
+        assert.equal(buildSepayQrUrl({ amount: 50000, orderCode: "ORDTEST1", config: emptyCfg }), "");
+
+        // Khi cấu hình TPBank trong .env -> QR, bankInfo, fallback gateway và kiểm tra STK đều theo TPBank
+        process.env.SEPAY_BANK_CODE = "TPBank";
+        process.env.SEPAY_BANK_NAME = "TPBank (Ngân hàng Tiên Phong)";
+        process.env.SEPAY_BANK_BIN = "970423";
+        process.env.SEPAY_ACCOUNT_NUMBER = "28807102007";
+        process.env.SEPAY_ACCOUNT_NAME = "NGUYEN TRAN DINH AN";
+
+        const { json: created } = await createSampleOrder(1); // 50,000 VND
+        const code = created.data.code;
+        assert.equal(created.data.bankInfo.bankCode, "TPBank");
+        assert.equal(created.data.bankInfo.bankBin, "970423");
+        assert.equal(created.data.bankInfo.accountNumber, "28807102007");
+        assert.ok(created.data.qrUrl.includes("bank=TPBank"));
+        assert.ok(created.data.qrUrl.includes("acc=28807102007"));
+
+        // Fallback bỏ qua giao dịch khác số tài khoản và lấy gateway theo bankCode .env khi thiếu bank_brand_name
+        const matched = findMatchingSepayTransaction(
+            [
+                {
+                    id: "tx-wrong-acc",
+                    account_number: "9999999999",
+                    amount_in: "50000.00",
+                    transaction_content: `Thanh toan ${code}`,
+                },
+                {
+                    id: "tx-right-acc",
+                    account_number: "28807102007",
+                    amount_in: "50000.00",
+                    transaction_content: `Thanh toan ${code}`,
+                },
+            ],
+            {
+                orderCode: code,
+                requiredAmount: 50000,
+                orderPrefix: "ORD",
+                accountNumber: "28807102007",
+                bankCode: "TPBank",
+            },
+        );
+        assert.equal(matched?.transactionId, "tx-right-acc");
+        assert.equal(matched?.gateway, "TPBank");
+
+        // Webhook sai số tài khoản -> ignored: true, không tự đánh dấu đã thanh toán
+        const wrongAccWebhook = await fetch(`${baseUrl}/api/payment/sepay-webhook`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: "Apikey TEST_WEBHOOK_KEY_123456",
+            },
+            body: JSON.stringify({
+                id: 9901,
+                accountNumber: "0000000000",
+                gateway: "MBBank",
+                transferType: "in",
+                content: code,
+                transferAmount: 50000,
+            }),
+        });
+        assert.equal(wrongAccWebhook.status, 200);
+        assert.equal((await wrongAccWebhook.json()).ignored, true);
+        assert.equal(db.data.orders[0].status, "pending");
+    } finally {
+        Object.assign(process.env, saved);
+    }
 });
